@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Real2Sim · 双臂轨迹</title>
+<style>
+:root{--ink:#192e2e;--faint:#617371;--line:#d6dfd9;--bg:#f4f6f1;--accent:#00695d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}main{max-width:1680px;margin:auto;padding:26px 4vw 55px}
+h1{letter-spacing:-1px;font-size:clamp(25px,2.3vw,39px);line-height:1.24;margin:7px 0 12px}h2{margin:0 0 10px;font-size:19px}
+b,kbd{font-weight:600}small,.sub{color:var(--faint);font-size:13px}a{color:var(--accent)}.tag{font:bold 11px ui-monospace,monospace;letter-spacing:1.7px;color:var(--accent)}
+.row,.line,.labels,.film,.data{display:flex;gap:10px;align-items:center}.row{flex-wrap:wrap;justify-content:space-between}.line{flex-wrap:wrap}
+button,select{cursor:pointer;background:#fff;border:1px solid var(--line);color:inherit;font:inherit;font-size:14px;padding:6px 13px;border-radius:7px;white-space:nowrap}button:hover{border-color:var(--accent)}nav button{padding:12px 2px;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;font-size:16px}
+nav .on{color:var(--accent);font-weight:650;border-color:var(--accent)}.group .on,.green{background:var(--accent);color:white;border-color:var(--accent)}.group{display:flex;gap:4px;flex-wrap:wrap}
+#intro{margin:16px 0;min-height:35px}#note{max-width:900px;font-size:14px}
+.labels,.film{gap:0;align-items:stretch}.labels div,.film a{flex:1;min-width:0}.labels div{padding:9px 12px;background:#213937;color:#fff;font-size:14px}.labels div+div{border-left:1px solid #56706e}.labels span{float:right;color:#c0dbd5;font:12px/22px ui-monospace,monospace}
+.film img,video{width:100%;display:block;aspect-ratio:4/3}.film a+a{border-left:1px solid white}video{aspect-ratio:4/1;background:#182323}.film{background:#e4eae5}
+#box{border-radius:11px;overflow:hidden;box-shadow:0 2px 9px #122e2410}#tools{padding:13px 16px;background:#fff}
+input[type=range]{flex:1;min-width:75px;accent-color:var(--accent);cursor:pointer}#clock{font:14px ui-monospace,monospace}
+.marks{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0 1px}.marks button{background:#f0f5f1;border:0;font-size:13px}.marks .on{background:#d4ece5;color:#005747}
+.data{align-items:stretch;margin-top:19px;flex-wrap:wrap;gap:16px}.card{flex:1;min-width:min(100%,365px);background:white;border:1px solid var(--line);border-radius:12px;padding:17px 20px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}td,th{text-align:right;border-bottom:1px solid #e6ece8;padding:7px 0}td:first-child,th:first-child{text-align:left}th{font-weight:500;color:var(--faint)}p{margin:9px 0 2px}
+[hidden]{display:none!important}.ok{color:var(--accent);font-weight:600}.metric{font-size:22px;letter-spacing:-.5px}.foot{margin-top:23px;padding-top:12px;border-top:1px solid var(--line)}
+@media(max-width:870px){.labels span{display:none}.labels div{font-size:12px;padding:6px}.card{padding:12px}main{padding:15px 3vw}.row{gap:6px}nav{gap:14px}nav button{font-size:14px}#probePics{grid-template-columns:repeat(2,1fr)}#tools{padding:9px}.line{gap:5px}button{padding:5px 8px}}
+</style>
+<main>
+<header class="row"><div><div class="tag">REAL2SIM　/　PHYSX　·　PATH TRACING</div>
+<h1>双臂操作回放</h1><div id="description"></div></div>
+<div class="sub">ARX X5A × 2　固定基座<br>640 × 480　25 Hz　16 spp</div></header>
+<div class="row" id="intro"><span class="ok" id="result">正在加载</span><span class="sub">暂停后点击图片查看原图，左右方向键逐帧切换</span></div>
+<section id="box"><div class="labels"><div>头部<span>cam_head</span></div><div>左腕<span>cam_left_wrist</span></div><div>右腕<span>cam_right_wrist</span></div></div>
+<div class="film" id="pics"></div><video id="movie" muted playsinline controls hidden src="/three_views.mp4"></video>
+<div id="tools"><div class="line"><button class="green" id="play">播放</button><button id="prev">上一帧</button><button id="next">下一帧</button><input id="seek" type="range" aria-label="观测帧" min="0" step="1"><span id="clock"></span></div>
+<div class="marks" id="marks"></div></div></section>
+<div class="data"><div class="card"><h2>实测末端位姿</h2><div id="pose"></div><p class="sub">双臂共享的基座坐标系以两安装点中点为原点，X 向前、Y 向左、Z 向上。四元数按 w x y z 排列。</p></div>
+<div class="card"><h2>物理反馈</h2><div id="contact"></div><p id="events"></p><p class="sub"><a href="/cam_head.mp4">头部</a>　<a href="/cam_left_wrist.mp4">左腕</a>　<a href="/cam_right_wrist.mp4">右腕</a>　<a href="/three_views.mp4">同步视频</a></p></div></div>
+</main><script src="/app.js"></script></html>

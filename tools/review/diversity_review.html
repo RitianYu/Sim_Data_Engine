@@ -1,0 +1,91 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>cuRobo 轨迹检查</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f5f2;color:#182e35;margin:0 auto;padding:26px 3vw;max-width:1440px;font:15px/1.55 system-ui,sans-serif}h1{font-size:30px;letter-spacing:-.5px;margin:0 0 4px}header,nav,.flex{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}h2{font-size:17px;margin:2px 0 8px}p{margin:4px 0 10px;color:#50666a}small{color:#207567;letter-spacing:.09em;font-weight:700}section,figure{background:#fff;border-radius:12px;margin:0;padding:16px;border:1px solid #dce4df}section{margin-top:14px}.grid{display:grid;gap:12px;grid-template-columns:1fr 1fr}.cams{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}.cams figure{padding:5px;position:relative}img{width:100%;display:block;aspect-ratio:4/3;border-radius:8px}figcaption{position:absolute;top:12px;left:12px;background:#14303ad9;color:white;padding:3px 8px;border-radius:5px;font-size:13px}button{border:1px solid #d4dfdc;border-radius:8px;padding:8px 13px;background:white;color:#214448;cursor:pointer;font:inherit}button:hover{background:#eef4ef}.active,#play{color:#fff;background:#163b41}nav{margin:18px 0 12px;gap:7px}input{flex:1;accent-color:#197966}b{font-variant-numeric:tabular-nums}pre{font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;margin:2px 0}table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}td,th{padding:7px 10px;border-bottom:1px solid #e1e7e3}th{color:#53716f}td:first-child,th:first-child{text-align:left}tr.sel{background:#ecf6f0}.scroll{overflow:auto}svg{display:block;width:100%;font:12px system-ui;fill:#546f74}.stats{font-size:17px;font-weight:600}#where{flex:1;text-align:right}#title{color:#117262}details{margin:8px 0}#status{margin:6px 0 0}.step{font-variant-numeric:tabular-nums}.end{color:#916031}@media(max-width:760px){.grid,.cams{grid-template-columns:1fr}.cams{grid-template-columns:1fr 1fr}.cams figure:first-child{grid-column:span 2}figure{padding:9px}section{padding:10px}h1{font-size:24px}.flex{gap:7px}}
+</style><header><div><small>REAL2SIM　/　ARX X5　·　PHYSX</small><h1>实测轨迹对比</h1></div><span class="stats" id="stats"></span></header>
+<p>固定双臂初态　/　左臂执行　/　独立回放　/　250 Hz 实测 EEF</p>
+<nav id="tabs"></nav>
+<div class="grid"><figure><h2>接近　·　Base 俯视图</h2><div id="approach"></div><p>起点至夹爪收到闭合指令，圆点是路径中点。</p></figure>
+<figure><h2>抬升与搬运　·　Base 俯视图</h2><div id="carry"></div><p>从开始抬升至目标碗上方，松爪前的下降单独执行。</p></figure></div>
+<section><div class="flex"><h2 id="title"></h2><b id="where"></b></div>
+<div class="flex"><button id="prev">上一帧</button><button id="play">播放</button><button id="next">下一帧</button>
+<input type="range" min="0" id="step" value="0" aria-label="决策帧"><span class="step" id="idx"></span>
+<button id="jump">抓取</button><button id="move">搬运</button><button id="end">终态</button></div>
+<div class="cams"><figure><img id="cam0" alt="头部图像"><figcaption>头部</figcaption></figure><figure><img id="cam1" alt="左腕图像"><figcaption>左腕</figcaption></figure><figure><img id="cam2" alt="右腕图像"><figcaption>右腕</figcaption></figure></div>
+<pre id="feedback"></pre>
+<p id="status">图像为本步执行前观测。下一帧显示执行结果。按决策步等速播放，非实时视频。</p>
+<details><summary>原始双臂观测、动作和执行后测量</summary><pre id="raw"></pre></details></section>
+<section><h2>抓取与执行</h2><p>双指首次持续夹持时的实测偏航角。位置与距离单位为 mm。侧偏为相对各段起终点连线的最大横向偏离，沿前进方向左正右负。接近侧偏统计至下降前，横移侧偏从抬升结束算起。耗时含在线仿真、三路 Path Tracing、独立回放与校验。</p><div id="rows" class="scroll"></div>
+<p id="cost"></p><details><summary>逐对比较与判重</summary><p>每对要求夹角 ≥ 5°，两段各自按弧长采 101 点后，三维 RMS 距离均 ≥ 10 mm。</p><div id="pairs" class="scroll"></div></details></section>
+<script>
+const data=__RESULT__;
+const $=id=>document.getElementById(id),num=(x,n=1)=>x.toFixed(n),lab=i=>'V'+String(i).padStart(2,'0');
+const all=data.attempts.filter(r=>r.verified).sort((a,b)=>a.variant-b.variant),t=data.totals;
+const colors=['#087f78','#cc542f','#8c919a','#465cc8','#9854ac','#b17600','#4493a7','#d04d70','#64397a','#d65225','#246641'];
+const labels={inbound:'进入接近路径',approach:'到目标上方',pick:'下降',pick_grip:'闭合夹爪',lift:'抬升',transit:'绕行搬运',carry:'移至放置区域',place:'下降放置',place_grip:'松爪',withdraw:'撤离',home:'回位',settle:'等待稳定',finish:'终态'};
+let selected=all.find(r=>r.selected),step=0,timer=null;
+const table=(head,rows)=>'<table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(([active,...cells])=>'<tr class="'+(active?'sel':'')+'">'+cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+function graph(leg){
+ const series=all.map(r=>r[leg].path_mm);
+ const pts=series.flat(),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+ const mid=vs=>(Math.max(...vs)+Math.min(...vs))/2,span=vs=>Math.max(...vs)-Math.min(...vs);
+ const z=Math.min(435/(span(ys)||1),190/(span(xs)||1));
+ const px=y=>250-(y-mid(ys))*z,py=x=>119-(x-mid(xs))*z;
+ let body='';
+ for(let n=-500;n<=550;n+=50){
+   const a=px(n),b=py(n);
+   if(a>=34&&a<=474)body+='<path d="M'+a+' 14V222" stroke="#e4ebe9"/><text x="'+a+'" y="240" text-anchor="middle">'+n+'</text>';
+   if(b>=15&&b<=218)body+='<path d="M32 '+b+'H472" stroke="#e4ebe9"/><text x="28" y="'+(b+4)+'" text-anchor="end">'+n+'</text>';
+ }
+ for(const r of [...all.filter(v=>v!==selected),selected]){
+   const p=r[leg].path_mm,c=colors[r.variant],bold=r===selected;
+   const line=p.map(([x,y])=>px(y)+','+py(x)).join(' ');
+   body+='<g opacity="'+(bold?1:.57)+'"><title>'+lab(r.variant)+'</title><polyline stroke="'+c+'" stroke-width="'+(bold?4:2.2)+'" fill="none" points="'+line+'" '+(!r.selected?'stroke-dasharray="4 4"':'')+'/>';
+   body+='<circle cx="'+px(p[50][1])+'" cy="'+py(p[50][0])+'" r="'+(bold?5:3)+'" fill="'+c+'"/></g>';
+ }
+ return '<svg viewBox="0 0 500 248" role="img"><text x="34" y="12">↑ X　← Y　mm</text>'+body+'</svg>';
+}
+function tab(r){
+ stop(); selected=r; step=0;
+ $('tabs').replaceChildren(...all.map(item=>{
+    const b=document.createElement('button');
+    b.textContent=lab(item.variant)+'　'+num(item.yaw_deg)+'°'+(!item.selected?' · 未入选':'');
+    b.style='border-bottom:4px solid '+colors[item.variant];
+    b.className=item===selected?'active':'';
+    b.onclick=()=>tab(item);return b;
+ }));
+ for(const leg of ['approach','carry'])$(leg).innerHTML=graph(leg);
+ $('rows').innerHTML=table(['轨迹','抓取角','接近侧偏','横移侧偏','横移最高 Z','动作 + 等待','规划 s','总耗时 s','验收'],all.map(v=>[v===r,lab(v.variant),num(v.yaw_deg,2)+'°',num(v.approach_offset_mm),num(v.traverse_offset_mm),num(v.traverse_z_mm),v.macros+' + '+v.holds,num(v.planner_s),num(v.wall_s),v.selected?'入选':'物理通过 · 路径相近']));
+ $('title').textContent=lab(r.variant)+' · '+num(r.yaw_deg,2)+'°　'+(r.selected?'已入选':'物理通过，路径相近');
+ $('step').max=r.turns;
+ show(0);
+}
+function show(n){
+ step=Math.min(selected.turns,Math.max(0,n));
+ const f=selected.frames[step];
+ $('step').value=step;
+ $('idx').textContent=step+' / '+selected.turns;
+ $('where').textContent=labels[f.stage]+'　·　'+num((f.obs.step-1500)/250,2)+' s';
+ f.images.forEach((u,i)=>$('cam'+i).src=u);
+ const pose=o=>{const a=o.state.left_arm;return [a.x,a.y,a.z].join(', ')+' cm　偏航 '+a.yaw+' rad　夹宽 '+o.state.left_gripper.width+' cm'};
+ const action=f.action?.left_arm;
+ $('feedback').textContent='左臂初值　'+pose(f.obs)+(action?'\n动作增量　'+[action.x,action.y,action.z].join(', ')+' cm　旋转 '+[action.roll,action.pitch,action.yaw].join(', ')+' rad　夹爪指令 '+f.action.left_gripper.width+'\n实际反馈　'+pose(f.after)+'　'+f.outcome:'\n已结束　　在线与独立回放均通过');
+ const {images,...other}=f;$('raw').textContent=JSON.stringify(other,null,2);
+ if(step===selected.turns)stop();
+}
+function stop(){if(timer!==null)clearInterval(timer);timer=null;$('play').textContent='播放'}
+$('prev').onclick=()=>{stop();show(step-1)};
+$('next').onclick=()=>{stop();show(step+1)};
+$('step').oninput=e=>{stop();show(+e.target.value)};
+$('play').onclick=()=>{
+ if(timer!==null){stop();return}
+ if(step===selected.turns)show(0);
+ $('play').textContent='暂停';timer=setInterval(()=>show(step+1),740)
+};
+for(const [id,stage] of [['jump','pick_grip'],['move','carry'],['end','finish']])
+ $(id).onclick=()=>{stop();show(selected.frames.findIndex(f=>f.stage===stage))};
+$('stats').textContent='物理通过 '+t.verified+' / '+t.executed+'　·　入选 '+t.selected+' 条';
+$('pairs').innerHTML=table(['轨迹对','角距 °','接近 RMS','搬运 RMS','仅横移 RMS','符合阈值'],data.pairs.map(p=>[data.selected.includes(p.a)&&data.selected.includes(p.b),lab(p.a)+' / '+lab(p.b),num(p.grasp_deg,2),num(p.approach_mm),num(p.carry_mm),num(p.traverse_mm),p.distinct?'是':'否']));
+$('cost').textContent='共启动 '+t.attempts+' 次，'+(t.attempts-t.executed)+' 次未完成在线执行。并行历时 '+num(t.span_s)+' s，累计任务耗时 '+num(t.attempt_s)+' s。虚线代表物理通过但未入选的候选。';
+tab(selected);
+</script></html>

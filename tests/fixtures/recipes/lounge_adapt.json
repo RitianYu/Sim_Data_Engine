@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "mode": "adapt",
+  "input_mode": "prompt",
+  "task": "apple_transfer",
+  "base": "lounge_sunroom_001-fe37770c5be62809",
+  "poses": {
+    "fruit_bowl": [
+      0.132,
+      -0.11,
+      1.4
+    ],
+    "blue_mug": [
+      -0.398,
+      -0.169,
+      -1.1
+    ],
+    "empty_bowl": [
+      -0.095,
+      -0.237,
+      0.88
+    ]
+  },
+  "look": {
+    "sun": 0.72,
+    "colors": {
+      "Oatmeal herringbone": [
+        0.27,
+        0.41,
+        0.38
+      ]
+    }
+  }
+}

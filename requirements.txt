@@ -1,0 +1,5 @@
+# Real2Sim Linux, Python 3.12.16. Blender uses its bundled interpreter.
+numpy==2.5.5
+scipy==1.18.1
+pillow==13.0.0
+imageio-ffmpeg==0.8.2

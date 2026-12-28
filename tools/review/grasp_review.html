@@ -1,0 +1,81 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>抓放轨迹验收 · 实测回放</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f5f2;color:#182e35;margin:0 auto;padding:26px 3vw;max-width:1440px;font:15px/1.55 system-ui,sans-serif}h1{font-size:30px;letter-spacing:-.5px;margin:0 0 4px}header,nav,.flex{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}h2{font-size:17px;margin:2px 0 8px}p{margin:4px 0 10px;color:#50666a}small{color:#207567;letter-spacing:.09em;font-weight:700}section,figure{background:#fff;border-radius:12px;margin:0;padding:16px;border:1px solid #dce4df}section{margin-top:14px}.grid{display:grid;gap:12px;grid-template-columns:1fr 1fr}.cams{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}.cams figure{padding:5px;position:relative}img{width:100%;display:block;aspect-ratio:4/3;border-radius:8px}figcaption{position:absolute;top:12px;left:12px;background:#14303ad9;color:white;padding:3px 8px;border-radius:5px;font-size:13px}button{border:1px solid #d4dfdc;border-radius:8px;padding:8px 13px;background:white;color:#214448;cursor:pointer;font:inherit}button:hover{background:#eef4ef}.active,#play{color:#fff;background:#163b41}nav{margin:18px 0 12px;gap:7px}input{flex:1;accent-color:#197966}b{font-variant-numeric:tabular-nums}pre{font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;margin:2px 0}table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}td,th{padding:7px 10px;border-bottom:1px solid #e1e7e3}th{color:#53716f}td:first-child,th:first-child{text-align:left}tr.sel{background:#ecf6f0}.scroll{overflow:auto}svg{display:block;width:100%;font:12px system-ui;fill:#546f74}.stats{font-size:17px;font-weight:600}#where{flex:1;text-align:right}#title{color:#117262}details{margin:8px 0}#status{margin:6px 0 0}.step{font-variant-numeric:tabular-nums}.end{color:#916031}@media(max-width:760px){.grid,.cams{grid-template-columns:1fr}.cams{grid-template-columns:1fr 1fr}.cams figure:first-child{grid-column:span 2}figure{padding:9px}section{padding:10px}h1{font-size:24px}.flex{gap:7px}}
+#tabs button{font-size:14px;line-height:1.4;padding:8px 12px}header{border-bottom:1px solid #d4dfdc;margin-bottom:12px;padding-bottom:14px} #title{margin:0}.pass{color:#14796c}.fail{color:#b34226}tr{cursor:pointer}tr:hover{background:#f4f8f4}#notes{margin-top:10px}.flex b{font-weight:550}</style>
+<header><div><small>REAL2SIM　/　ARX X5　·　PHYSX</small><h1>抓放轨迹验收</h1></div><span class="stats" id="stats"></span></header>
+<p>点击轨迹切换。三路图像同步于动作执行前，每步可查看下方真实反馈。</p>
+<nav id="tabs"></nav>
+<section><div class="flex"><h2 id="title"></h2><b id="where"></b></div>
+<div class="flex"><button id="prev">上一帧</button><button id="play">播放</button><button id="next">下一帧</button>
+<input type="range" min="0" id="step" value="0" aria-label="决策帧"><span class="step" id="idx"></span>
+<button id="jump">抓取</button><button id="move">抬升</button><button id="end">终态</button></div>
+<p id="notes"></p><div class="cams"><figure><img id="cam0" alt="头部图像"><figcaption>头部</figcaption></figure><figure><img id="cam1" alt="左腕图像"><figcaption>左腕</figcaption></figure><figure><img id="cam2" alt="右腕图像"><figcaption>右腕</figcaption></figure></div>
+<pre id="feedback"></pre>
+<p id="status">图像为本步执行前观测。下一帧显示执行结果。按决策步等速播放，非实时视频。</p>
+<details><summary>原始双臂观测、动作和执行后测量</summary><pre id="raw"></pre></details></section>
+
+<section><h2>验收与成本</h2>
+<p>重放一致表示执行可复现。正式验收还要求抓放任务成功。额外静置 5 秒是独立诊断。净空取目标碰撞体底部相对原容器口或支撑面的最大高度差。</p>
+<div class="scroll" id="rows"></div>
+<details><summary>当前轨迹的完整验收报告</summary><pre id="report"></pre></details></section>
+<script>
+const data=__RESULT__,all=data;
+const $=id=>document.getElementById(id),num=(x,n=1)=>x.toFixed(n);
+const kinds={pick:'抓起保持',place_in:'放入容器',place_on:'放到桌面'}, names={apple:'苹果',pear:'梨',blue_mug:'蓝杯',cola:'可乐瓶',pencil_1:'铅笔'};
+const labels={inbound:'进入接近路径',approach:'到目标上方',pick:'下降',pick_grip:'闭合夹爪',lift:'抬升',transit:'绕行搬运',carry:'移至放置区域',place:'下降放置',place_grip:'松爪',withdraw:'撤离',home:'回位',settle:'等待稳定',finish:'终态'};
+let selected=all[0],step=0,timer=null;
+const table=(head,rows)=>'<table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(([active,...cells])=>'<tr class="'+(active?'sel':'')+'">'+cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+
+function label(r){return (all.indexOf(r)+1)+' · '+(names[r.target]||r.target)+' '+kinds[r.kind]+' · '+r.layout+' / '+r.case.split('/').pop()}
+function mark(x){return x?'通过':'未过'}
+function tab(r){
+ stop();selected=r;
+ $('tabs').replaceChildren(...all.map(v=>{
+ const b=document.createElement('button');b.textContent=label(v);
+ b.className=r===v?'active':'';
+ b.style='border-bottom:3px solid '+(!v.report.task_verified?'#bd4723':v.report.postroll_diagnostic.passed?'#278178':'#c79233');
+ b.onclick=()=>tab(v);return b;
+ }));
+ const a=r.report.online,passed=r.report.task_verified;
+ $('title').textContent=label(r)+'　·　'+mark(passed);
+ $('title').className=passed?'pass':'fail';
+ $('rows').innerHTML=table(['轨迹','抓取区域','抬升 mm','净空 mm','步数','重放一致','任务','再静置 5 s','总耗时 s'],
+ all.map(v=>[r===v,label(v),v.region,num(v.report.online.peak_lift_m*1000),num(v.report.online.peak_clearance_m*1000),v.turns,mark(v.report.reproduced),mark(v.report.task_verified),mark(v.report.postroll_diagnostic.passed),num(v.duration)]));
+ $('rows').querySelectorAll('tbody tr').forEach((tr,i)=>tr.onclick=()=>tab(all[i]));
+ const more=[];
+ if(!passed)more.push('未过项 '+Object.keys(a.gates).filter(k=>!a.gates[k]).join('、'));
+ if(passed&&!r.report.postroll_diagnostic.passed)more.push('额外静置未过项 '+Object.keys(r.report.postroll_diagnostic.gates).filter(k=>!r.report.postroll_diagnostic.gates[k]).join('、'));
+ if(r.stopped.length)more.push('未到达指令目标的步骤 '+r.stopped.join('、'));
+ $('notes').textContent=[r.case,r.layout,r.strategy==='oblique'?'斜抓':r.strategy==='side'?'侧抓':'俯抓',r.region,...more].join('　·　');
+ $('report').textContent=JSON.stringify(r.report,null,2);
+ $('step').max=r.turns;show(0);
+}
+function show(n){
+ step=Math.min(selected.turns,Math.max(0,n));
+ const f=selected.frames[step];
+ $('step').value=step;
+ $('idx').textContent=step+' / '+selected.turns;
+ $('where').textContent=labels[f.stage]+'　·　'+num((f.obs.step-1500)/250,2)+' s';
+ f.images.forEach((u,i)=>$('cam'+i).src=u);
+ const pose=o=>{const a=o.state.left_arm;return [a.x,a.y,a.z].join(', ')+' cm　偏航 '+a.yaw+' rad　夹宽 '+o.state.left_gripper.width+' cm'};
+ const action=f.action?.left_arm;
+ $('feedback').textContent='左臂初值　'+pose(f.obs)+(action?'\n动作增量　'+[action.x,action.y,action.z].join(', ')+' cm　旋转 '+[action.roll,action.pitch,action.yaw].join(', ')+' rad　夹爪指令 '+f.action.left_gripper.width+'\n实际反馈　'+pose(f.after)+'　'+f.outcome:'\n已结束　　'+(selected.report.task_verified?'任务通过':'任务未通过')+'');
+ const {images,...other}=f;$('raw').textContent=JSON.stringify(other,null,2);
+ if(step===selected.turns)stop();
+}
+function stop(){if(timer!==null)clearInterval(timer);timer=null;$('play').textContent='播放'}
+$('prev').onclick=()=>{stop();show(step-1)};
+$('next').onclick=()=>{stop();show(step+1)};
+$('step').oninput=e=>{stop();show(+e.target.value)};
+$('play').onclick=()=>{
+ if(timer!==null){stop();return}
+ if(step===selected.turns)show(0);
+ $('play').textContent='暂停';timer=setInterval(()=>show(step+1),740)
+};
+
+for(const [id,stage] of [['jump','pick_grip'],['move','lift'],['end','finish']])
+ $(id).onclick=()=>{stop();show(selected.frames.findIndex(f=>f.stage===stage))};
+$('stats').textContent=all.length+' 次实测　·　任务通过 '+all.filter(v=>v.report.task_verified).length+' 次　·　额外静置通过 '+all.filter(v=>v.report.postroll_diagnostic.passed).length+' 次';
+tab(selected);
+</script></html>

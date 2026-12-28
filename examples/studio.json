@@ -1,0 +1,51 @@
+{
+  "id": "bench_demo",
+  "mode": "create",
+  "prompt": "日光工作间，拿起木块放入零件盘。",
+  "through": "scene",
+  "world": "workroom.py",
+  "task": "block_to_tray",
+  "surface": "live_edge",
+  "target": "block",
+  "container": "bin_tray",
+  "objects": {
+    "block": {
+      "kind": "box",
+      "pose": [
+        -0.114,
+        -0.222,
+        0.15
+      ],
+      "size_m": [
+        0.05,
+        0.05,
+        0.055
+      ],
+      "color": [
+        0.74,
+        0.22,
+        0.06
+      ],
+      "mass_kg": 0.075
+    },
+    "bin_tray": {
+      "kind": "tray",
+      "pose": [
+        0.12,
+        -0.15,
+        0.1
+      ],
+      "size_m": [
+        0.18,
+        0.15,
+        0.045
+      ],
+      "color": [
+        0.02,
+        0.19,
+        0.55
+      ],
+      "mass_kg": 0.23
+    }
+  }
+}

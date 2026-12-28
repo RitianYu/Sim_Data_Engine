@@ -1,0 +1,51 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real2Sim · X5 抓取验收</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101719;color:#e4ecec;font:15px/1.55 system-ui}main{max-width:1680px;margin:auto;padding:2vw}header,.line,.nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}h1{font-size:23px;font-weight:600;margin:0}small,#summary{color:#afc4c9}.nav{margin:22px 0 16px}button,select,input{font:inherit;color:inherit;background:#1e3036;border:1px solid #40555a;border-radius:6px;padding:7px 11px;max-width:100%}button{cursor:pointer}button:hover{border-color:#6de3cf}#range{flex:1;accent-color:#71e7ca;min-width:170px}#scene{min-width:220px}#target{min-width:140px}section{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}figure{margin:0;background:#192528;border-radius:8px;overflow:hidden;border:1px solid #2b393c}figure.on{border-color:#6ce6c5}figcaption{padding:6px 12px;color:#c0d1d2}img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#080d0e}#stage{color:#76e6cc}.metrics{margin:14px 0;padding:14px;background:#1a282b;border-radius:8px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.metrics b{display:block;font-variant-numeric:tabular-nums;font-size:19px}pre{margin:0;white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.45;color:#cfe5e4}article{padding:15px;background:#162023;border-radius:8px}h3{font-size:14px;margin:0 0 8px;font-weight:500;color:#8cabae}footer{color:#94acaf;margin-top:15px;font-size:13px}#err{color:#ffb389}@media(max-width:850px){section{grid-template-columns:1fr}.nav>*{flex:auto}}
+</style>
+<main><header><h1>Real2Sim　/　X5 抓取验收</h1><div id="summary"></div></header>
+<div class="nav"><input id="find" size="12" placeholder="场景或物体"><select id="scene"></select><select id="target"></select><button id="close">闭合</button><button id="lift">抬升</button><button id="hold">保持 5 秒</button><span id="stage"></span></div>
+<div id="err"></div><section id="frames"></section>
+<div class="line" style="margin-top:15px"><button id="back">上一步</button><button id="play">播放</button><button id="next">下一步</button><input id="range" type="range" min="0" value="0"><span id="tick"></span></div>
+<div class="metrics" id="metrics"></div>
+<section><article><h3>动作前状态　·　Base / cm / rad</h3><pre id="state"></pre></article><article><h3>本步指令　·　Base 增量 / cm / rad</h3><pre id="action"></pre></article><article><h3>执行反馈与整轨指标</h3><pre id="feedback"></pre></article></section>
+<footer>画面来自 Isaac Sim Path Tracing。滑条依次展示动作边界与保持 0.5、1、5 秒的同步三机观测。接触与偏差由独立的 250 Hz 记录计算。正负值表示有符号表面偏差。遮挡时请结合另一视角和接触记录判断。抓取验收数据没有语言标注。</footer></main>
+<script>
+const offline=/*DATA*/null;
+const $=id=>document.getElementById(id),cams=['head','left_wrist','right_wrist'];
+let all=[],data,selected,step=0,timer,epoch=0;
+const showErr=e=>$('err').textContent=String(e);
+async function loadURL(path){const r=await fetch(path);if(!r.ok)throw Error(r.status);return r.json()}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='播放'}
+function choose(id,rows,key){$(id).replaceChildren(...rows.map(([a,b])=>new Option(b,a)));if(rows.find(a=>a[0]===key))$(id).value=key}
+function filter(){
+ const q=$('find').value.trim().toLowerCase();
+ selected=all.filter(x=>[x.scene,x.object,x.title].join(' ').toLowerCase().includes(q));
+ if(!selected.length){$('err').textContent='没有匹配的场景或物体';return}
+ const m=new Map(selected.map(x=>[x.scene,x.scene+' · '+x.title]));choose('scene',[...m],$('scene').value);scene()
+}
+function scene(){const group=selected.filter(x=>x.scene===$('scene').value);choose('target',group.map(x=>[x.id,x.object+' · '+(x.arm==='left'?'左':'右')]),$('target').value);load()}
+async function load(){
+ stop();const token=++epoch,id=$('target').value;
+ try{const obj=offline?offline.proofs[id]:await loadURL('/case/'+id);
+ if(epoch!==token)return;data=obj;$('range').max=data.timeline.length-1;$('err').textContent='';
+ $('frames').replaceChildren(...cams.map((cam,j)=>{const f=document.createElement('figure'),caption=document.createElement('figcaption'),img=new Image();caption.textContent=['头部','左腕','右腕'][j];if(cam===data.pose.arm+'_wrist'){f.className='on';caption.textContent+=' · 操作臂'}img.id=cam;img.alt=caption.textContent;img.onerror=()=>showErr('图像加载失败');f.append(caption,img);return f}));
+ paint(data.close)}catch(e){showErr(e)}
+}
+function paint(index){
+ if(!data)return;const rows=data.timeline,n=rows.length-4;
+ step=Math.max(0,Math.min(rows.length-1,index));const r=rows[step],s=data.score,id=$('target').value;
+ $('range').value=step;$('stage').textContent=step>n?'保持 '+([.5,1,5][step-n-1])+' 秒':step===data.close?'闭合完成':step===n?'抬升完成':'动作边界 '+step+' / '+n;
+ $('tick').textContent='PhysX '+r.step+' · '+((r.step-1500)/250).toFixed(2)+' s';
+ cams.forEach(c=>{$(c).src=offline?r.images[c]:'/frame/'+id+'/'+step+'/'+c});
+ const fields=[['抬升',r.lift_mm.toFixed(1)+' mm'],['两指接触',r.contact.map(x=>x?'有':'无').join(' / ')],['两指表面偏差',r.pads_mm?r.pads_mm.map(x=>x.toFixed(3)).join(' / ')+' mm':'闭合前'],['整轨最大偏差',s.peak.toFixed(3)+' mm'],['保持期双指接触率',(100*s.rate).toFixed(2)+'%']];
+ $('metrics').replaceChildren(...fields.map(([name,v])=>{let a=document.createElement('div'),b=document.createElement('b');a.textContent=name;b.textContent=v;a.append(b);return a}));
+ const fmt=x=>Object.entries(x).map(([k,v])=>k+'\n'+JSON.stringify(v)).join('\n');
+ $('state').textContent=r.state?fmt(r.state):'保持期观测';$('action').textContent=r.action?fmt(r.action):'无新指令';
+ $('feedback').textContent=['本步结果　'+(r.result||'保持'),'相对位移上限　'+s.relative_mm+' mm','相对转角上限　'+s.relative_deg+'°','独立重放　'+(data.exact_replay?'一致':'待核验'),'物理验收　'+(s.physical&&s.extended?'1 秒与 5 秒均通过':'待核验')].join('\n')
+}
+$('scene').onchange=scene;$('target').onchange=load;$('find').oninput=filter;$('range').oninput=e=>{stop();paint(+e.target.value)};
+for(const [key,fn]of Object.entries({back:()=>step-1,next:()=>step+1,close:()=>data.close,lift:()=>data.score.steps,hold:()=>data.timeline.length-1}))$(key).onclick=()=>{stop();if(data)paint(fn())};
+$('play').onclick=()=>{if(timer)return stop();if(!data)return;if(step===data.timeline.length-1)paint(0);$('play').textContent='暂停';timer=setInterval(()=>{if(step===data.timeline.length-1)return stop();paint(step+1)},650)};
+(async()=>{all=offline?offline.list:await loadURL('/list');$('summary').textContent=(offline?'离线抽样　':'已复核　')+new Set(all.map(x=>x.scene)).size+' 个场景　/　'+all.length+' 个目标';filter()})().catch(showErr);
+</script></html>

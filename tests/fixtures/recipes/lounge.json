@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "mode": "create",
+  "input_mode": "prompt",
+  "task": "apple_transfer",
+  "asset_source": "procedural",
+  "prompt": "生成一个非常逼真的客厅桌面场景。桌子为深色木质，尺寸为 1.5m × 1m。桌面包含2个直径 20cm 的不锈钢碗，一个碗是空的，另一个碗里面有一个苹果和一个梨子，另外桌面上还有一个蓝色马克杯、一瓶可乐倒在桌面上，有一个笔筒，里面装着3只铅笔，桌面上还有一块抹布，以及还有不少杂物。场景使用自然光照。默认使用X5双臂机器人。任务是抓取其中一个碗里的苹果放到另一个空碗中。",
+  "reference_generation": {
+    "enabled": false
+  }
+}

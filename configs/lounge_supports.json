@@ -1,0 +1,19 @@
+{
+  "task": "apple_transfer",
+  "through": "scene",
+  "parent": "v01",
+  "surfaces": ["walnut","glass_round","marble_oval","live_edge","corner_desk","split_level"],
+  "poses": {
+    "fruit_bowl": [-0.114,-0.222,0.48],
+    "empty_bowl": [0.12,-0.15,-0.8725776179972518],
+    "pencil_cup": [-0.123,0.172,0.46937723991389646],
+    "blue_mug": [0.348,0.015,0.6911194475745526],
+    "cola": [-0.197,0.122,2.8015926535897933],
+    "rag": [0.203,0.272,0.28]
+  },
+  "overrides": {
+    "walnut":{"cola":[-0.311,-0.27,2.8015926535897933]},
+    "split_level":{"cola":[-0.311,-0.27,2.8015926535897933],"fruit_bowl":[-0.114,-0.237,0.48]},
+    "corner_desk":{"rag":[-0.37,0.421,0.28]}
+  }
+}

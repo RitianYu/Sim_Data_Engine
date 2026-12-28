@@ -1,0 +1,15 @@
+<!doctype html><html lang="zh"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Real2Sim · 六种支撑面</title>
+<style>
+:root{--ink:#152d2a;--paper:#f5f4ee;--green:#105747;--line:#d8dfd8}*{box-sizing:border-box}body{background:var(--paper);font:15px/1.54 system-ui,sans-serif;color:var(--ink);max-width:1540px;margin:auto;padding:32px 3.4%}small,p{color:#50635e}h1{letter-spacing:-.04em;font-size:clamp(24px,3vw,38px);line-height:1.25;margin:.25em 0}.caps{font-size:12px;font-weight:700;letter-spacing:.15em;color:var(--green)}.bar,header{display:flex;gap:8px;align-items:center;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid var(--line);margin-bottom:19px;padding-bottom:18px}.bar{margin:10px 0 18px}button,select{background:#fff;color:var(--ink);font:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 13px;cursor:pointer}button.on{background:var(--green);color:#fff;border-color:var(--green)}.split{margin-left:auto}#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}#grid.pair{grid-template-columns:repeat(2,minmax(0,1fr))}figure{margin:0;background:white;overflow:hidden;border-radius:12px;box-shadow:0 1px 3px #17392414}figcaption{padding:12px 14px}figcaption>div{margin-top:3px;font-size:13px;color:#476060}a{color:var(--green)}img{display:block;width:100%;height:auto}strong{font-size:17px}.badge{padding:3px 8px;border-radius:6px;font-size:12px;float:right;background:#e3f2e5;color:#2d684a}section{padding:0 18px 8px;background:white;border-radius:12px;overflow-x:auto}table{border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums;width:100%;font-size:14px;text-align:right}th,td{padding:10px;border-bottom:1px solid #e5e8e5}th{color:#50635e;font-size:13px}td:first-child,th:first-child{text-align:left}h2{font-size:19px;margin:28px 0 10px}footer{font-size:13px;margin-top:18px}#error{color:#922} @media(max-width:960px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:650px){body{padding:16px}#grid,#grid.pair{grid-template-columns:1fr}.split{margin-left:0}}
+</style>
+<header><div><div class="caps">REAL2SIM　/　STAGE 3.5　·　SCENE</div><h1>同一间客厅，六种操作台</h1><small>ARX X5 双臂　·　固定基座　·　PhysX 静置 6 秒　·　Isaac Sim Path Tracing</small></div><div id="modes"></div></header>
+<div id="error"></div><div class="bar" id="views"></div>
+<div id="grid"></div>
+<p>点击图片查看原始 PNG。头部和双腕是机器人观测，房间与俯视仅供审图。各机位展示同一个静置末帧。</p>
+<h2>场景验收与时间成本</h2>
+<section><table><thead><tr><th>支撑面</th><th>高度 cm</th><th>苹果像素</th><th>最低支撑率</th><th>最大位移 mm</th><th>首次建模 s</th><th>物理 s</th><th>渲染 s</th><th>单场总计 s</th></tr></thead><tbody id="metrics"></tbody></table>
+<p id="summary"></p></section>
+<footer><p>首次建模单列，包含 Blender 启动、建模和导出。单场时间包含 Isaac 启动、场景组装、物理、五视角渲染和校验。复用版不含首次建模。预览为每像素 16 个样本、6 次反弹，开启降噪。</p>
+<p>支撑率取静置最后 0.2 秒内 11 个动态物体的最低支撑接触比例。最大位移上限 20 mm。可达性只检查苹果、上方和目标碗上方的逆解，未执行抓放。</p></footer><script src="/supports.js"></script></html>

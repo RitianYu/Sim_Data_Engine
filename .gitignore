@@ -1,0 +1,14 @@
+/runtime/
+/exp_output/
+/checkpoints/
+__pycache__/
+*.py[cod]
+*.blend1
+
+.ruff_cache/
+/xdg-*/
+/docs/development/
+/configs/*.local.env
+/AGENTS.local.md
+/.env
+/.env.*

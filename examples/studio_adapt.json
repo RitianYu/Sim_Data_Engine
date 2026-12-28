@@ -1,0 +1,15 @@
+{
+  "mode": "adapt",
+  "through": "scene",
+  "id": "reading_corner",
+  "base": "lounge_sunroom_001",
+  "surface": "corner_desk",
+  "prompt": "保留阳光客厅苹果换碗，换成转角桌，蓝杯向右挪。",
+  "poses": {
+    "blue_mug": [
+      0.4,
+      0.018,
+      0.35
+    ]
+  }
+}

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>客厅双碗 · 渲染器与资产对照</title><script src="/scenes.js" defer></script>
+<style>
+*{box-sizing:border-box}body{margin:auto;width:min(94%,1640px);font:15px/1.6 system-ui,"PingFang SC",sans-serif;background:#f8f7f3;color:#232922;--ink:#254735;--line:#d9dad2;--clay:#984922}
+header,.row,nav,.tabs,.tools,.caption{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,.row,.tools,.caption{justify-content:space-between}
+header{font-size:12px;font-weight:650;letter-spacing:.12em;padding:21px 0 14px;border-bottom:1px solid var(--line)}
+header span,.caption a:last-child{color:var(--clay)}
+h1{font-size:clamp(28px,2.6vw,42px);margin:0;letter-spacing:-.03em;font-weight:620}
+p{color:#586157;margin:4px 0 9px}.row{padding:14px 0 11px}.tabs{margin-bottom:11px}
+a{color:inherit;text-underline-offset:4px}button,nav a{font:inherit;color:#4b544c;background:transparent;border:none;padding:7px 12px;cursor:pointer;font-size:14px;text-decoration:none;border-radius:5px}button:hover,nav a:hover{background:#e9ebe4}button[aria-pressed=true],nav a[aria-current=true]{background:var(--ink);color:white}
+.tabs button{font-size:15px;padding:10px 16px;border:1px solid #c5c9c0}
+.tools{border-block:1px solid var(--line);padding:8px 0}nav{gap:1px}
+#size{font-size:13px;color:#666d62;font-variant-numeric:tabular-nums}
+.switch{border:1px solid #c5c9c0;padding:3px;border-radius:7px}
+.caption{padding:12px 0 9px;color:var(--ink);font-weight:580}
+.caption a{text-decoration:none}.caption a:hover{text-decoration:underline}
+#pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;position:relative;--x:50%;user-select:none}
+img{display:block;width:100%;border-radius:4px;background:#e9e8df;min-width:0}
+#pair.wipe{display:block;width:min(100%,1120px);margin:auto}
+.wipe #right{position:absolute;inset:0;clip-path:inset(0 0 0 var(--x))}
+.wipe #edge{pointer-events:none;position:absolute;left:var(--x);top:0;bottom:0;border-right:2px solid #fff;box-shadow:0 0 5px #0007}
+.wipe #edge:after{content:"↔";position:absolute;background:white;border-radius:50%;top:50%;padding:6px 10px;transform:translate(-50%,-50%);box-shadow:0 1px 4px #0006}
+input{position:absolute;inset:0;opacity:0;cursor:ew-resize;width:100%;height:100%;margin:0}#pair:focus-within{outline:2px solid var(--clay)}
+small{display:block;font-size:14px;text-align:center;color:#636957;margin:12px 0 24px}
+section{padding:16px 0;border-top:1px solid var(--line)}h2{font-size:20px;font-weight:570;margin:0 0 6px}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:14px;font-variant-numeric:tabular-nums}th,td{padding:9px 10px;border-bottom:1px solid var(--line)}th{background:#eeeee7;font-weight:590}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:26px}.two>div{overflow-x:auto}footer{padding:12px 0 32px;color:#606654;font-size:13px}
+@media(max-width:860px){.two,#pair{grid-template-columns:1fr}.tabs button{font-size:13px;padding:6px}.caption a{font-size:13px}nav a{font-size:13px;padding:5px 8px}header{font-size:10px}}
+</style></head><body>
+<header><span>REAL2SIM　 /　 场景验收</span>ARX X5　 ·　 固定基座　 /　 客厅双碗</header>
+<main>
+<div class="row"><div><h1>换资产，还是换渲染器？</h1><p id="intro">正在读取已验收场景…</p></div>
+<div class="switch"><button id="side">并排看</button><button id="wipe">拖动对比</button></div></div>
+<div class="tabs" id="tabs"><button id="assets">01　自建 vs NVIDIA</button><button id="renderer">02　Cycles vs Isaac Sim</button><button id="settled">03　静置 6 秒后</button></div>
+<div class="tools"><nav aria-label="选择机位"></nav><span id="size"></span></div>
+<div class="caption"><a id="linkA" target="_blank" rel="noopener"></a><a id="linkB" target="_blank" rel="noopener"></a></div>
+<div id="pair"><img id="left" alt="左图"><img id="right" alt="右图"><span id="edge"></span><input type="range" aria-label="调整左右分界" id="range" min="0" max="1000" value="500" hidden></div>
+<small id="note"></small>
+<section class="two"><div><h2>哪些物体换了？</h2><p>替换两只金属碗、苹果和梨。杯子、可乐、笔筒、抹布及房间沿用自建资产。点击物体名称可查看来源。</p>
+<table><thead><tr><th>物体</th><th>缩放</th><th>原质量</th><th>场景质量</th></tr></thead><tbody id="masses"></tbody></table>
+</div><div><h2>静置中移动了多少？</h2><p>初始位置到最远位置的距离，单位为毫米。两组均独立运行 3000 步 PhysX，末 100 步检查支撑和速度。</p>
+<table><thead><tr><th>物体</th><th>自建</th><th>NVIDIA 替换</th></tr></thead><tbody id="motion"></tbody></table></div></section>
+<section><h2>怎样读这个对照</h2>
+<p>前两组用相同初始姿态。第三组使用各自静置结束的物体位置，固定机位方便比较。传感器视图为头部和左右腕部，其余五个机位供设计审图。点击图片上方的标题查看原始 PNG。</p>
+<p>资产对照用 Isaac Sim 5.1 的 RTX Path Tracing，16 spp、6 次反弹。跨引擎对照用 Blender Cycles 正式预览和 Isaac Sim 自建版，两者的着色器、光强映射和色调处理不同。未对画质打分，也未执行抓放。</p>
+<p>原厂 USD 以引用方式加载，保留几何与材质。物理使用适配场景尺寸的代理和显式质量。混合版金属碗按薄壁估算，苹果按体积缩放，梨沿用源质量。物理测试只涉及这组布局和初态。</p></section>
+</main><footer>资产来源　<a href="https://huggingface.co/datasets/nvidia/simready-assets">NVIDIA SimReady Assets</a>　/　CC BY 4.0　 ·　 参考环境　<a href="https://unsplash.com/photos/sunlit-living-room-with-brown-couch-and-lush-plants-HVUSherHy74">Fujiphilm / Unsplash</a></footer></body></html>

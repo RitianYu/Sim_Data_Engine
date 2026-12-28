@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Real2Sim · 抓取几何质检</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#183239;background:#f0f4f4;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}header{background:#102f36;color:white}header>div,main{max-width:1440px;margin:auto;padding:20px 3%}h1,h2,h3,p{margin:0 0 8px}h1{font-size:25px;letter-spacing:.04em}h2{font-size:19px}h3{font-size:16px}header small{color:#8ddacf;letter-spacing:.17em}small,.note{font-size:12px;color:#526870}a{color:#076d71;text-underline-offset:3px}header a{color:#b0e7df}#kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:13px 0}#kpis div{border-left:2px solid #5f9497;padding:0 12px;color:#c3d5d7}#kpis b{font-size:23px;display:block;color:white}main{display:grid;grid-template-columns:267px minmax(0,1fr);align-items:start;gap:17px}aside,article,details{border:1px solid #dbe4e4;border-radius:12px;background:white;padding:16px}aside{position:sticky;top:10px}input,select,button{font:inherit;color:inherit;cursor:pointer;border:1px solid #cedcde;background:white;width:100%;padding:7px;border-radius:6px}input,select{margin-bottom:7px}#list{max-height:62vh;overflow:auto}#list a{display:block;text-decoration:none;padding:8px 7px;border-bottom:1px solid #e5eeee;line-height:1.5}#list a.on,#list a:hover,tr.active,tr[data-key]:hover{background:#e0f1ee}#list small{display:block}article,details{margin-bottom:14px}summary{cursor:pointer;font-weight:650}details p{margin-top:8px}table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}td,th{text-align:right;border-bottom:1px solid #e9efef;padding:6px 8px}td:first-child,th:first-child{text-align:left}th{color:#536d74;background:#f3f7f7;font-size:12px}tr[data-key]{cursor:pointer}.scroll{overflow:auto}.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.pic,.cut{position:relative;margin:4px auto 7px;aspect-ratio:4/3;background:#f5f8f7;max-width:430px;overflow:hidden;border-radius:7px}.pic img,svg{display:block;width:100%;height:100%}.pic i{position:absolute;border:2px solid #faff49;outline:1px solid #162a2b;box-shadow:0 0 0 450px #09272c35;border-radius:3px}.cut{background:repeating-linear-gradient(0deg,#f6f9f9,#f6f9f9 23px,#edf2f2 24px)}.grade{font-weight:700;text-align:center;border-radius:5px;padding:2px 7px}.A,.B,.ok{color:#006b60;background:#dcf1eb}.C{color:#815411;background:#fff1ca}.D,.danger{color:#ae331d;background:#ffe4de}.U{color:#5d7181;background:#edf1f4}.meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:9px}.meta b{font-size:19px}.caption{border-left:3px solid #9ab8b6;padding-left:10px;margin:10px 0}code{white-space:normal;word-break:break-all}#where{padding-bottom:7px}.empty{padding:15px}.mute{color:#637a7f} @media(max-width:850px){main{display:block}aside{position:static;margin-bottom:15px}#list{max-height:140px}#kpis{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.pic,.cut{max-width:360px}article{padding:12px}h1{font-size:21px}}
+</style>
+<header><div><small>REAL2SIM　 /　 PICK　 ·　 USD　 /　 X5</small>
+<h1>抓取几何一致性报告</h1>
+<div id="kpis"></div>
+<div id="jump"></div></div></header>
+<main><aside><input id="search" aria-label="检索场景与物体" placeholder="搜编号、场景名、物体 ID">
+<select id="filter" aria-label="筛选风险"><option value="all">所有场景</option><option value="empty">没有初筛目标</option><option value="flag">存在物体风险</option><option value="gap">夹指有空隙</option><option value="intrusion">夹指有穿入</option><option value="D">严重偏差 ＞3 mm</option><option value="base">落座异常</option><option value="defects">网格异常</option><option value="panel">支撑面待查</option><option value="prior">有保守候选</option></select>
+<div id="where" class="note"></div><div id="list"></div></aside>
+<section>
+<details><summary>统计口径、风险等级与适用边界</summary><div id="legend"></div></details>
+<div id="detail"></div>
+</section></main>
+<script>
+"use strict";
+const data=/*AUDIT_DATA*/,scenes=data.scenes,t=data.stats;
+const $=id=>document.getElementById(id);
+function esc(v){return String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;")}
+const mm=x=>x==null?"—":Number(x).toFixed(3), signed=x=>x==null?"—":(x>0?"+":"")+mm(x);
+const arm=x=>({left:"左臂",right:"右臂",geometry:"方向探针"})[x],grade=x=>'<span class="grade '+esc(x)+'">'+esc(x)+'</span>';
+const label=x=>({near:"贴合",unresolved:"未知",intrusion:"穿入",suspended:"悬空"})[x];
+const key=(s,o)=>"#"+s.id+"/"+encodeURIComponent(o.k);
+function link(s,o,txt){return '<a href="'+esc(key(s,o))+'">'+esc(txt)+'</a>'}
+function table(head,rows){return '<div class="scroll"><table><thead><tr>'+head.split('|').map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.join("")+'</tbody></table></div>'}
+function row(cells,attr=""){return "<tr"+attr+">"+cells.map(v=>"<td>"+v+"</td>").join("")+"</tr>"}
+function banner(){
+ $("kpis").innerHTML=[[t.primary_scenes+" / "+t.scenes,"场景有物体待复查"],[t.primary_objects+" / "+t.objects,"动态物体有风险"],[t.flagged_objects+" / "+t.candidates,"候选物至少一臂偏差 ＞1 mm"],[t.shortlist_scenes+" / "+t.scenes,"有可优先复测目标的场景"]].map(([a,b])=>"<div><b>"+a+"</b>"+b+"</div>").join("");
+ const examples=scenes.flatMap(s=>s.objects.filter(o=>o.flag||o.defects.length).map(o=>({s,o}))).sort((a,b)=>score(b.o)-score(a.o)).slice(0,6);
+ $("jump").innerHTML="静态几何筛查 · 单位 mm　 "+examples.map(({s,o})=>link(s,o,s.id+" "+o.k)).join("　 ");
+ $("legend").innerHTML="<p>对每个候选物取已记录抓姿中两指、各臂的最大绝对偏差。A ≤0.5，B 为 (0.5, 1]，C 为 (1, 3]，D ＞3，U 未测。正号表示夹指与外观有间隙，负号表示沿开指方向需退开的距离。各档数量为 "+["A","B","C","D"].map(a=>a+" "+(t.endpoint_grades[a]||0)).join(" · ")+"。</p>"+
+ "<p>在 "+t.flagged_scenes+" 个场景发现 "+t.flagged_objects+" 个夹持风险，另检查所有物体的落座与网格，三项按实例去重得 "+t.primary_objects+" 个。一个场景可以同时有高风险物和可复测目标。未纳入抓取候选的 "+t.non_candidates+" 个物体也接受方向探针和落座检查。方向探针不保证可达。</p>"+
+ "<p>初筛要求同侧两指均 ≤1、物体落座正常且自身网格无已知缺陷。共 "+t.shortlist+" 个物体。若同时排除环境缺陷、异常指模、可见相交及目标支撑面 P95 ＞1 或失配率 ＞5% 等情况，剩 "+t.conservative+" 个物体，覆盖 "+t.conservative_scenes+" 个场景。支撑面、固定框架差异可能来自倒角、槽、装饰或遮挡，单列复核。</p>"+
+ "<p>没有初筛目标的场景有 "+(t.empty.join("、")||"0 个")+"。截面显示靠近抓取中心的一刀，可能裁掉远处组件。数值来自完整三维表面检测。源指模一致只说明 USD 几何一致，仍需 PhysX 动态接触及同步腕部图验收。</p>";
+}
+function matches(s,o,f){
+ switch(f){case"all":return true;case"empty":return !s.objects.some(a=>a.arms.length);case"flag":return o.flag;case"gap":case"intrusion":return [f,"mixed"].includes(o.kind);case"D":return o.endpoint.grade==="D";case"base":return ["intrusion","suspended"].includes(o.base.status);case"defects":return o.defects.length>0||s.env>0;case"panel":return s.panels.some(p=>p.id===o.panel&&p.review);case"prior":return o.arms.length&&!o.review}
+}
+function score(o){return (o.defects.length?1000:0)+(o.flag?100:0)+(o.endpoint.worst_mm||0)}
+function targets(s){const terms=$("search").value.trim().toLowerCase().split(/\s+/),f=$("filter").value;return s.objects.filter(o=>matches(s,o,f)&&terms.every(q=>(s.id+" "+s.title+" "+o.k).toLowerCase().includes(q))).sort((a,b)=>score(b)-score(a))}
+function listing(id){
+ let items=[];
+ for(const s of scenes){
+  const o=targets(s)[0];if(!o&&!("panel"===$("filter").value&&s.panels.some(p=>p.review)&&!$("search").value))continue;
+  const risks=s.objects.filter(x=>x.flag).length,n=s.objects.filter(x=>x.arms.length).length;
+  items.push('<a class="'+(id===s.id?'on':'')+'" href="'+esc(key(s,o||s.objects[0]))+'"><b>'+s.id+'</b> '+esc(s.title)+'<small>待查 '+risks+' / '+s.objects.length+'　'+(n?"初筛 "+n:"无初筛目标")+'</small></a>')
+ }
+ $("where").textContent=items.length+" 个场景 · 点击切换";
+ $("list").innerHTML=items.join("")||"无匹配项";
+}
+function diagram(o){
+ const a=o.section;
+ if(!a.view)return '<div class="cut empty">无有效夹持截面。请查看落座、外形数据及原抓取筛选原因。</div>';
+ function path(d,c,w,dash){return '<path fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linejoin="round" stroke-dasharray="'+dash+'" d="'+esc(d)+'"/>'}
+ return '<div class="cut"><svg role="img" aria-label="夹持处几何剖面" viewBox="'+esc(a.view.join(" "))+'">'+a.fingers.map(x=>path(x,"#253946",0.85,"none")).join("")+path(a.visual,"#008777",.82,"none")+path(a.collision,"#d74727",.6,"2 1")+'</svg></div>';
+}
+function display(s,o){
+ const box=o.box, a=o.section;
+ const photo=s.image?'<img alt="头部相机初始帧" src="data:image/webp;base64,'+s.image+'">'+(box?'<i style="left:'+box[0]+'%;top:'+box[1]+'%;width:'+box[2]+'%;height:'+box[3]+'%"></i>':''):'暂无预览';
+ let text='<article><h2>'+s.id+'　'+esc(s.title)+'</h2><div class="meta"><b>'+esc(o.k)+'</b>'+grade(o.endpoint.grade)+'<span>'+esc(o.shape)+' · '+esc(o.panel)+'</span><span class="'+(o.flag?"danger":"mute")+'">'+(o.flag?"物体待复查":o.eligible?"未触发物体风险":"未入选抓取候选")+'</span></div>';
+ text+='<div class="two"><div><div class="pic">'+photo+'</div><small>头部相机 · '+(box?'黄框标出当前物体可见区域':'没有匹配的可见掩码')+'</small></div><div>'+diagram(o)+'<small><b style="color:#008777">实线　外观</b>　<b style="color:#ca4224">虚线　碰撞体</b>　深色　夹指'+(a.view?'　· '+arm(a.source)+' '+mm(a.yaw_deg)+'°':'')+'</small></div></div>';
+ text+='<div class="caption">'+(o.arms.length?'可优先复测 '+o.arms.map(arm).join(" / ")+(o.review?' · 支撑面或场景结构还需核查':' · 同时满足保守筛选条件'):o.eligible?'当前物体没有通过初筛的抓姿':'原筛选原因 '+esc(o.screen_reason||"未记录"))+'。落座 '+label(o.base.status)+'，底部偏差 '+signed(o.base.gap_mm)+'。六向外形差 P95 为 '+mm(o.surface.p95_mm)+'，轮廓失配 '+(100*o.surface.silhouette_miss_fraction).toFixed(1)+'%。</div>';
+ if(o.defects.length)text+='<p class="danger">网格有异常，数值仅供定位。<code>'+esc(JSON.stringify(o.defects))+'</code></p>';
+ text+='<h3>抓姿与双指偏差</h3><p class="note">正值表示空隙，负值表示穿入。截面取存档抓姿中偏差最大的一项，缺少存档时取方向探针。</p>';
+ text+=table("来源|抓区|接近|偏航 °|link7|link8|最大绝对值|分级",o.regions.map(r=>row([arm(r.source),esc(r.region),esc(r.approach),mm(r.yaw_deg),signed(r.pads_mm?.[0]),signed(r.pads_mm?.[1]),mm(r.error_mm),grade(r.grade)])))+'</article>';
+ text+='<article><h3>场景内全部物体 · 选择物体查看截面</h3>'+table("物体|存档抓姿|最大偏差|方向探针|底部|可复测臂|复查项",s.objects.map(v=>row([link(s,v,v.k),grade(v.endpoint.grade),mm(v.endpoint.worst_mm),grade(v.nominal.grade),signed(v.base.gap_mm),v.arms.map(arm).join(" / ")||"—",[v.endpoint.worst_mm>1?"夹持":"",v.defects.length?"网格":"",v.base.status!=="near"?label(v.base.status):"",v.review?"环境或支撑":"",!v.eligible?"未入选":""].filter(Boolean).join(" · ")||"—"],' data-key="'+esc(key(s,v))+'" class="'+(o.k===v.k?"active":"")+'"')))+'</article>';
+ text+='<article><h3>支撑面与固定结构</h3>'+table("支撑面|高度|暴露采样|未配对|有符号中位数|绝对 P95|提示",s.panels.map(p=>row([esc(p.id),mm(p.z_mm),p.exposed,p.missing,signed(p.median_mm),mm(p.p95_mm),p.review?"复查":"—"])))+'<p class="note">固定构件 '+s.frames+' 个，其中 P95 ＞3 的有 '+s.frame_gt3+' 个，未能测量 '+s.frame_na+' 个。环境异常网格 '+s.env+' 个，指模不符 '+s.rig+' 个，物体表面相交 '+s.pairs+' 对。固定构件采用稀疏采样，不能直接据此判定损坏。</p></article>';
+ $("detail").innerHTML=text;
+}
+function route(){
+ const [id,k]=location.hash.slice(1).split("/");
+ const s=scenes.find(x=>x.id===id)||scenes[0];
+ const o=s.objects.find(x=>encodeURIComponent(x.k)===k)||targets(s)[0]||s.objects[0];
+ listing(s.id);display(s,o);
+}
+function filter(){const s=scenes.find(a=>targets(a).length);if(s){const hash=key(s,targets(s)[0]);if(hash!==location.hash)location.replace(hash);else route()}else{listing("");$("detail").innerHTML="<article>没有匹配条件的物体。</article>"}}
+$("search").oninput=filter;$("filter").onchange=filter;
+$("detail").onclick=e=>{const row=e.target.closest("tr[data-key]");if(row){location.hash=row.dataset.key;window.scrollTo({top:0,behavior:"smooth"})}};
+window.onhashchange=route;banner();route();
+</script></html>

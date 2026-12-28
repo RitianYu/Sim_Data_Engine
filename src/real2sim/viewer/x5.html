@@ -1,0 +1,16 @@
+<!doctype html><html lang="zh"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>双臂 X5 · 同动作对照</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:24px;max-width:1310px;color:#182f35;background:#f5f6f2;font:15px/1.55 system-ui}h1{font-size:27px;margin:0}header,.bar,.between{display:flex;gap:10px;flex-wrap:wrap;align-items:center}header,.between{justify-content:space-between}header{margin-bottom:20px}small{color:#486761}button,select{font:inherit;padding:6px 12px;border-radius:7px;cursor:pointer;border:1px solid #ccd4cd;background:#fff;color:inherit}button.active{background:#105848;color:white}.bar{margin:10px 0}.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}figure{margin:0}img{width:100%;display:block;border-radius:7px;background:#cfd5cf;aspect-ratio:4/3}figcaption{font-weight:640;padding:5px 0}section{margin-top:16px;padding:14px;background:white;border:1px solid #dce0d9;border-radius:10px}input{width:100%;accent-color:#106c5b}table{width:100%;text-align:right;border-collapse:collapse;font:14px/1.65 ui-monospace,monospace}td,th{padding:4px;border-bottom:1px solid #e3ebe7}td:first-child,th:first-child{text-align:left}#metrics{color:#255e50;font-weight:550}pre{overflow:auto;background:#f6f6f6;padding:10px}#case{margin:0 0 5px}#plot{width:100%;height:90px}section{overflow:auto}@media(max-width:750px){.pair{grid-template-columns:1fr}body{padding:14px}h1{font-size:21px}table{min-width:610px}}</style>
+<header><div><small>REAL2SIM　 /　ARX X5　·　25 Hz</small><h1>同一组动作，两边实际执行得怎样？</h1></div><select id="variant"></select></header>
+<div class="bar" id="case"></div><div class="between"><div id="shots" class="bar"></div><div id="cams" class="bar"></div></div>
+<div class="pair"><figure><figcaption>Real2Sim　·　原生 ARX.usd</figcaption><a target="_blank" id="a"><img id="real"></a></figure><figure><figcaption>RoboDojo　·　官方控制流程</figcaption><a target="_blank" id="b"><img id="dojo"></a></figure></div>
+<div id="metrics"></div><small id="details"></small>
+<section><div class="between"><strong>逐步对照　·　操作臂 TCP 与夹爪</strong><div id="t"></div></div>
+<small>曲线为苹果高度，两条线重合时只显示一条。滑动查看每条动作后的实测值，上方图片固定显示选中的关键帧。</small>
+<canvas id="plot" width="1150" height="90"></canvas>
+<div class="between"><button id="prev">上一条</button><button id="play">播放</button><button id="next">下一条</button></div><input id="tick" type="range" min="0" value="0" step="1">
+<table><thead><tr><th>单位 mm</th><th>TCP X</th><th>TCP Y</th><th>TCP Z</th><th>夹爪开度</th><th>苹果高度</th></tr></thead><tbody id="values"></tbody></table>
+<details><summary>展开当前 14 维动作　·　关节弧度与归一化夹爪指令</summary><pre id="command"></pre></details></section>
+<p><small>每个布局先静置 6 秒，随后独立执行关节测试与接触测试。两组图均采用同一 Isaac Sim Path Tracing 设置离线渲染。轨迹仅用于一致性诊断。</small></p>
+<script src="/x5.js"></script></html>

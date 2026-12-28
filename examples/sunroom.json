@@ -1,0 +1,16 @@
+{
+  "mode": "adapt",
+  "through": "scene",
+  "id": "sunroom_split",
+  "base": "lounge_sunroom_001",
+  "surface": "split_level",
+  "stand_height_m": 0.75,
+  "prompt": "保留已有阳光客厅和苹果换碗的任务，把操作面换成左右高度不同的双层工作台，把蓝色杯子往右后方挪一些。独立落地支架的安装板顶面调到离地 75 厘米。",
+  "poses": {
+    "blue_mug": [
+      0.56,
+      0.125,
+      0.6911194475745526
+    ]
+  }
+}

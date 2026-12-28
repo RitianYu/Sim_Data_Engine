@@ -1,0 +1,16 @@
+{
+  "through": "trajectory",
+  "prompt": "在书房窗台场景用右臂抓起 feed，抬起并稳定保持。复用局部抓姿，重新规划 cuRobo 轨迹并独立重放。",
+  "planner": "curobo",
+  "scene": "library:pick100_S011",
+  "operation": {
+    "kind": "pick",
+    "target": "feed",
+    "arm": "right",
+    "stored_grasp": 0
+  },
+  "count": 1,
+  "variants": [
+    0
+  ]
+}

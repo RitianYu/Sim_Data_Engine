@@ -1,0 +1,111 @@
+"""Machine-readable routing and deliberately offline model extension boundary."""
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+
+from real2sim.schemas.scene import check
+
+
+@dataclass(frozen=True)
+class ModelRequest:
+    tool: str
+    inputs: tuple[Path, ...]
+    prompt: str
+    output_dir: Path
+
+
+@dataclass(frozen=True)
+class ModelResult:
+    files: tuple[Path, ...]
+    provenance: Path
+
+
+class ModelAdapter(Protocol):
+    def run(self, request: ModelRequest) -> ModelResult: ...
+
+
+CONTRACTS = {
+    "reference_image": ("prompt + optional images", "synthetic references"),
+    "segmentation": ("RGB", "masks + instance IDs"),
+    "depth": ("RGB + intrinsics", "depth + units + uncertainty"),
+    "reconstruction": ("views + masks + calibration", "mesh + scale + object frame"),
+    "material_estimation": ("views + object IDs", "PBR maps + prior provenance"),
+    "motion_retarget": (
+        "annotations + frame transforms",
+        "time aligned X5 motion prior",
+    ),
+}
+
+
+def invoke(request: ModelRequest) -> ModelResult:
+    check(request.tool in CONTRACTS, "Unknown external model tool")
+    raise NotImplementedError(request.tool + " disabled. No provider configured.")
+
+
+def catalog():
+    return {
+        "assets": {
+            "search": "agent asset-search NEEDS.json --output NEW_DIR",
+            "acquire": "agent asset-fetch DIR --output SOURCING.json [--resolution 2k]",
+            "register": "agent asset-register RUN",
+        },
+        "local": {
+            "critique_form": "agent critique-form RUN",
+            "art_prompts": "agent brief",
+            "route": "agent route MODE ENDPOINT",
+            "plan": "agent plan REQUEST",
+            "report": "agent report RUN... --output PAGE.html",
+            "publish_scene": "agent publish RUN --name ID",
+            "inventory": "agent scenes",
+            "preflight": "agent doctor",
+            "supports": "library supports",
+            "produce": "library build-support",
+            "assemble": "agent build REQUEST --output RUN --gpu N",
+            "check": "agent verify RUN",
+            "check_baseline": "agent verify RUN --baseline",
+            "visual_review": "agent review RUN --decision accept|reject --note TEXT [--critique REVIEW.json]",
+            "grasp_candidates": "motion candidates SCENE --operation TASK.json --library DIR --variants 0 1 2",
+            "trajectory_plan": "agent plan TRAJECTORY_REQUEST",
+            "trajectory_generate": "agent build TRAJECTORY_REQUEST --output NEW_RUN --gpus PHYS RENDER",
+            "trajectory_verify": "agent verify TRAJECTORY_RUN",
+            "motion_diversify": "motion diversify SCENE --operation TASK.json --variants 0 1 2 --gpus PHYS RENDER --output BATCH",
+            "motion_compare": "motion compare BATCH... --count N --output SELECTION.json",
+            "motion_probe": "motion run SCENE --output NEW_RUN --gpus PHYSICS RENDER --probe",
+            "motion_plan": "motion run SCENE --planner {curobo,gpt} --output NEW_RUN --gpus PHYSICS RENDER",
+            "motion_verify": "motion verify RUN --replay REPLAY",
+            "labels_prepare": "labels prepare WORK --source MOTION_DIR",
+            "labels_reconcile": "labels reconcile FINAL --predictions SEALED_PREDICTIONS",
+            "labels_review": "labels review-inputs FINAL --output REVIEW_DIR",
+            "labels_export": "labels export --help",
+            "labels_verify": "labels verify DATASET",
+            "motion_report": "motion report RUN... --output PAGE.html",
+            "diagnose": "agent status RUN",
+            "batch": "library support-scenes",
+            "validate_batch": "library verify-supports",
+        },
+        "external": {
+            k: {"enabled": False, "inputs": a, "outputs": b}
+            for k, (a, b) in CONTRACTS.items()
+        },
+    }
+
+
+def route(mode, through, planner=None):
+    core = {"create": "create", "adapt": "adapt", "batch": "augment"}
+    stages = ["visual", "scene", "trajectory", "dataset"]
+    check(mode in core and through in stages, "Unknown mode or endpoint")
+    skills = ["intake", "assets", core[mode], "visual-review"]
+    if through != "visual":
+        skills.append("physics")
+    if through in ("trajectory", "dataset"):
+        skills.append("motion")
+        check(planner in (None, "gpt", "curobo"), "unknown planner")
+        if planner:
+            skills.append("expert" if planner == "curobo" else "teacher")
+        skills.append("verify")
+    elif planner:
+        raise ValueError("planner requires a motion endpoint")
+    if through == "dataset":
+        skills.extend(["annotate", "dataset"])
+    return [".agents/skills/r2s-" + k + "/SKILL.md" for k in skills]

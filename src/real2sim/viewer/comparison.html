@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>客厅里的两只碗 · Real2Sim</title>
+<style>
+:root{color-scheme:light;--ink:#242921;--quiet:#636759;--line:#d6d5cb;--accent:#985126;--paper:#f8f7f2;--green:#304638}
+*{box-sizing:border-box}body{margin:0 auto;background:var(--paper);color:var(--ink);font:15px/1.55 system-ui,"PingFang SC",sans-serif;width:min(94%,1650px)}
+header,.bar,.legend,.controls,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+header{font-weight:650;font-size:12px;letter-spacing:.13em;padding:20px 0 14px;border-bottom:1px solid var(--line)}
+header span{color:var(--accent)}h1{font-size:clamp(27px,2.9vw,43px);letter-spacing:-.035em;line-height:1.2;margin:0 0 8px;font-weight:590}
+.bar{margin:24px 0 17px}p{margin:0;color:var(--quiet)}a{color:inherit;text-underline-offset:4px}
+nav{display:flex;gap:4px;overflow:auto;align-items:center;scrollbar-width:thin;padding:3px 0}
+nav a,button{white-space:nowrap;cursor:pointer;font:inherit;font-size:14px;border:none;border-radius:5px;padding:8px 13px;color:var(--quiet);background:none;text-decoration:none}
+button:hover,nav a:hover{background:#eae8df}nav [aria-current=true],button[aria-pressed=true]{background:var(--green);color:white}
+.segment{display:flex;border:1px solid var(--line);border-radius:7px;padding:3px}
+.controls{border-bottom:1px solid var(--line);padding-bottom:12px}#stat{font:13px/1.5 ui-monospace,monospace;color:var(--quiet)}
+.legend{margin:16px 0 10px;gap:8px;font-weight:590;letter-spacing:.02em}.legend a{text-decoration:none}.legend a:hover{text-decoration:underline}
+b{display:inline-block;background:var(--green);color:white;font-size:12px;padding:3px 8px;border-radius:50%;margin-right:6px}
+.legend a+a b{background:var(--accent)}#pair,.refs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+img{display:block;width:100%;border-radius:5px;background:#e7e5de}
+#pair{position:relative;--split:50%}#pair.wipe{display:block;max-width:min(100%,1080px);margin:auto}
+.wipe #b{position:absolute;inset:0;clip-path:inset(0 0 0 var(--split))}
+.wipe #edge{position:absolute;top:0;bottom:0;left:var(--split);width:2px;background:white;box-shadow:0 0 4px #0005;pointer-events:none;transform:translateX(-50%)}
+.wipe #edge:after{content:"↔";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:white;padding:5px 9px;border-radius:50%;box-shadow:0 1px 5px #0003}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+#pair:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+#hint{text-align:center;margin:13px 0 26px;font-size:14px}
+article{padding:20px 0 26px;border-top:1px solid var(--line)}h2{font-size:21px;font-weight:570;margin:0 0 7px}
+figure{margin:0}figcaption{margin:8px 0 14px;color:var(--quiet)}.refs{margin-top:16px}
+details{border-top:1px solid var(--line);padding:15px 0}summary{cursor:pointer}details p{margin-top:12px;max-width:980px}
+footer{padding:22px 0 32px;color:var(--quiet);border-top:1px solid var(--line);font-size:13px}#runs{overflow-wrap:anywhere}
+@media(max-width:760px){#pair,.refs{grid-template-columns:1fr}.bar{margin-top:16px}.legend{font-size:13px}nav a{padding:7px 9px}.controls{gap:6px}header{gap:4px}h1{font-size:26px}}
+</style><script src="/comparison.js" defer></script></head>
+<body>
+<header><span>REAL2SIM　 /　 VISUAL 2.1</span>BLENDER CYCLES　 ·　 ARX X5</header>
+<main>
+<div class="bar"><div><h1>同一张桌子，两种客厅</h1>
+<p>固定双臂与物体布局，切换机位看窗光、木纹和碗内反射。</p></div>
+<div class="segment"><button id="side" aria-pressed="true">并排看</button><button id="wipe" aria-pressed="false">拖动对比</button></div></div>
+<div class="controls"><nav aria-label="机位"></nav><span id="stat" aria-live="polite"></span></div>
+<div class="legend"><a id="openA" target="_blank" rel="noopener"><b>A</b>纯文本 ↗</a><a id="openB" target="_blank" rel="noopener"><b>B</b>实拍 + GPT Image ↗</a></div>
+<div id="pair"><img id="a" alt="A 纯文本建模"><img id="b" alt="B 参考图辅助建模"><div id="edge"></div>
+<input id="slide" type="range" aria-label="调整 A 和 B 的分界" min="0" max="1000" value="500" hidden></div>
+<p id="hint"></p>
+<article id="sources"><h2>B 版如何从照片变成三维客厅</h2>
+<p>在实拍房间中补入任务桌面，再用 Blender 重建窗格、家具和植被。照片提供风格与颜色，物体尺寸、相机和机械臂姿态沿用 A 版。上方两张图均为三维渲染。</p>
+<div class="refs">
+<figure><a target="_blank" rel="noopener" href="/ref/real.jpg"><img loading="lazy" src="/ref/real.jpg" alt="客厅实拍原图"></a>
+<figcaption>01　实拍原图　<a id="credit" target="_blank" rel="noopener noreferrer">Fujiphilm / Unsplash ↗</a></figcaption></figure>
+<figure><a target="_blank" rel="noopener" href="/ref/concept.png"><img loading="lazy" src="/ref/concept.png" alt="GPT Image 编辑的概念参考"></a>
+<figcaption>02　GPT Image 编辑图　·　仅用于设计，机械臂外形与摆放有偏差</figcaption></figure></div>
+</article>
+<details><summary>查看两组共用的原始任务和对照条件</summary><p id="prompt"></p>
+<p>同一台 H20，正式采样。两组的任务实例、起始关节角、机器人标定、8 个机位和采样上限均已逐项核对。B 版沿用 A 版桌面几何，并额外调整背景、材质和照明。只比较这两套静态视觉方案，未运行抓放。</p></details>
+</main><footer>Real2Sim　 /　 静态视觉检查<span id="runs"></span></footer>
+</body></html>

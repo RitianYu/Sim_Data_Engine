@@ -1,0 +1,9 @@
+{
+  "id": "window_pick",
+  "mode": "adapt",
+  "base": "library:pick100_S011",
+  "surface": "fixture",
+  "purpose": "pick",
+  "through": "scene",
+  "prompt": "保留书房窗台的布局，检查所有可能抓取的物体，先不指定目标。"
+}

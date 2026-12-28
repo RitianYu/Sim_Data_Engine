@@ -1,0 +1,86 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Real2Sim · 场景验收</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5f0;color:#172b2a;font:15px/1.64 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+header,main{max-width:1470px;padding:0 4vw;margin:auto}header{display:flex;justify-content:space-between;align-items:center;margin-top:27px;margin-bottom:24px}
+b{font-weight:650}header b{font-size:22px;letter-spacing:-.6px}small,label,.flag{font:12px/1.6 ui-monospace,monospace;letter-spacing:.03em}
+.flag{background:#d9eadd;color:#126048;padding:5px 10px;border-radius:5px}nav{display:flex;flex-wrap:wrap;gap:6px}button{cursor:pointer;color:inherit;border:1px solid #d9dfd8;background:transparent;border-radius:9px;font:inherit;padding:7px 16px}
+button:hover{border-color:#658780}button[aria-pressed=true]{background:#153c36;color:white;border-color:#153c36}#cases button{font-weight:600}#views button{font-size:14px;padding:6px 13px}
+section{display:grid;grid-template-columns:minmax(0,2fr) minmax(320px,1fr);gap:26px;align-items:start;margin:20px 0 10px}
+#photo{width:100%;background:#17211e;display:block;cursor:zoom-in;aspect-ratio:3/2;object-fit:contain;border-radius:12px}
+#photo:fullscreen{cursor:zoom-out}aside{padding:21px 24px;border:1px solid #dce0d8;border-radius:12px;background:#fff;overflow-wrap:anywhere}
+h1{margin:4px 0 12px;font-size:22px;line-height:1.3}p{margin:6px 0 17px}
+#stats{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #dce0d8;margin:4px 0 18px;gap:2px 12px}
+#stats span{padding:11px 0;border-bottom:1px solid #e7eae5;color:#56716c;font-size:13px}#stats b{display:block;color:#162f29;font:600 20px/1.45 ui-monospace,monospace}
+label,small{color:#4a675f}#caption{margin:9px 0 15px;display:flex;justify-content:space-between}summary{cursor:pointer;padding:14px 0;font-weight:600}details{border-top:1px solid #dce0d8}
+pre{border-radius:9px;padding:14px;background:#e9ede6;white-space:pre-wrap;overflow-wrap:anywhere;max-height:440px;overflow:auto;font-size:13px}footer{color:#4a675f;padding:22px 0 42px;font-size:14px}
+@media(max-width:900px){section{grid-template-columns:1fr}header b{font-size:18px}button{padding:7px 12px}aside{padding:18px}}
+#inventory{margin:22px 0 16px}#inventory p{margin:6px 0 12px;color:#49645c}
+#inventory button{padding:6px 11px;font-size:13px}#inventory button[data-pick="true"]{border-color:#5b9478}
+#inventory button[data-pick="false"]{border-style:dashed}#frame{position:relative}
+#mark{position:absolute;border:3px solid #f9d558;border-radius:100%;height:48px;width:48px;box-shadow:0 0 0 2px #183d36,0 0 14px #081d19;transform:translate(-50%,-50%);pointer-events:none}
+#details{min-height:20px;font-size:14px}
+</style>
+<header><b>Real2Sim　/　场景验收</b><span class="flag">✓ SCENE　·　PhysX</span></header>
+<main><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:9px"><nav id="cases"></nav><nav id="attempt"></nav></div>
+<section><div><div id="frame"><img id="photo" alt="所选场景的仿真渲染"><i id="mark" hidden></i></div><div id="caption"><small id="info"></small><small>点击放大　← → 切换视角</small></div><nav id="views"></nav><div id="inventory" hidden><b>逐物体检查</b><p>点击物体查看头部相机位置与筛选结果。虚线表示未通过静态预检。</p><nav id="items"></nav><p id="details"></p></div></div>
+<aside><label id="id"></label><h1 id="headline"></h1><p id="brief"></p><div id="stats"></div><label>审图记录</label><p id="review"></p><small id="path"></small></aside></section>
+<details><summary>查看原始需求、工单与 Skill 路线</summary><pre id="input"></pre></details>
+<details><summary>查看静置、关节、容器、IK 和标定检查</summary><pre id="results"></pre></details>
+<footer>ARX X5 双臂 · 独立落地架 · 250 Hz × 6 s · Isaac Sim Path Tracing 16 spp / 6 次反弹<br>画面来自静置结束时的同一状态。全景和俯视是检查视角。支撑接触率取各物体末 0.2 秒的最低值。单次构建耗时不含创作、失败重试与审图。未执行抓放动作。</footer></main>
+<script type="application/json" id="data">__CASES__</script>
+<script>
+const el=k=>document.getElementById(k), put=(k,s)=>el(k).textContent=s
+const list=JSON.parse(el('data').textContent), baseViews={room:'全景',top:'俯视',cam_head:'头部',cam_left_wrist:'左腕',cam_right_wrist:'右腕'}
+const surfaces={live_edge:'自然木边工作台',split_level:'双层工作台',corner_desk:'转角桌',glass_round:'玻璃圆桌',marble_oval:'大理石椭圆桌',walnut:'胡桃木桌'}
+let idx=0,view='room',views=baseViews
+function menu(k,options,current,select){el(k).replaceChildren(...Object.entries(options).map(([key,name])=>{const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-pressed',key===String(current));b.onclick=()=>select(key);return b}))}
+const title=s=>(s.mode==='create'?'新建 · ':'改造 · ')+(surfaces[s.surface]||s.name.replaceAll('_',' '))
+let prev=false;function go(i,v,old=prev){location.hash=(Number(i)+1)+'/'+v+(old?'/previous':'')}
+function show(){
+ const [i,v]=location.hash.slice(1).split('/');idx=list[Number(i)-1]?Number(i)-1:0;view=v
+ const final=list[idx]
+ prev=Boolean(final.previous&&location.hash.endsWith('/previous'))
+ const s=prev?final.previous:final,m=s.metrics
+ views={...baseViews}
+ for(const k of Object.keys(s.views))if(k.startsWith('inspection:')){
+  const [,pose,cam]=k.split(':')
+  views[k]=pose+' · '+baseViews[cam]
+ }
+ if(!Object.hasOwn(s.views,view))view='room'
+ const badge=document.querySelector('.flag');badge.textContent=prev?'✕ 视觉拒收':'✓ SCENE　·　PhysX';badge.style.background=prev?'#ffe3bf':'#d9eadd'
+ menu('attempt',final.previous?['验收通过','修订前 · 拒收']:[],prev?1:0,n=>go(idx,view,n==='1'))
+ menu('cases',list.map((x,n)=>String(n+1).padStart(2,'0')+'　'+title(x)),idx,n=>go(n,view))
+ menu('views',views,view,n=>go(idx,n))
+ const im=el('photo');im.onload=()=>put('info',views[view]+'　'+im.naturalWidth+' × '+im.naturalHeight+(view.startsWith('inspection:')?'　/　静态 FK 审图':'　/　STEP 1500'));im.src=s.views[view];im.alt=title(s)+' '+views[view]
+ put('id',s.name);put('headline',title(s));put('brief',s.prompt);put('review',s.note);put('path',m.ready)
+ const rows=[['安装板离地',(m.mount*1000).toFixed(0)+' mm'],['支架与台面净空下界',(s.gap*1000).toFixed(1)+' mm'],['支撑接触率',(100*m.support).toFixed(1)+'%'],['最大位移',m.peak_mm.toFixed(2)+' mm'],m.candidates?['候选 / 动态物体',m.candidates.length+' / '+Object.keys(s.report.pick.objects).length]:['可达性预检',m.arm==='right'?'右臂':'左臂'],['本次构建',s.cost.wall.toFixed(1)+' s']]
+ el('stats').replaceChildren(...rows.map(([label,value])=>{let span=document.createElement('span'),b=document.createElement('b');span.textContent=label;b.textContent=value;span.append(b);return span}))
+ const pick=s.report.pick
+ const slide=s.report.static.probes?.drawer
+ const detail = slide?'滑轨实测闭合 '+(slide.closed_m*1000).toFixed(2)+' mm，复位误差 '+Math.abs(slide.reopened_m*1000).toFixed(3)+' mm。':''
+ put('review', s.note+' '+detail)
+ el('inventory').hidden=!pick;el('mark').hidden=true;el('items').replaceChildren();put('details','')
+ if(pick) {
+   const current=decodeURIComponent(location.hash.split('/')[2]||'')
+   const reasons={ik_or_limits:'逆解或关节限位',visibility:'头部可见像素不足','unsupported container wall':'容器壁不作为实体抓取区','insufficient jaw clearance':'夹爪净开度不足','thin proxy':'碰撞代理过薄',clutter:'场景杂物'}
+   const arms={left:'左臂',right:'右臂'}
+   for(const [key,item] of Object.entries(pick.objects)){
+     const b=document.createElement('button'),ok=pick.eligible.includes(key)
+     b.dataset.pick=String(ok);b.textContent=(ok?'✓ ':'')+key;b.setAttribute('aria-pressed',String(key===current))
+     b.onclick=()=>{location.hash=(idx+1)+'/cam_head/'+encodeURIComponent(key)}
+     el('items').append(b)
+     if(current!==key||view!=='cam_head')continue
+     put('details',key+' · '+item.support+' · '+item.pixels+' px · '+(ok?'预抓与接触位姿 IK 通过  '+Object.keys(item.arms).map(a=>arms[a]).join('、'):'预检未通过  '+(reasons[item.reason]||item.reason)))
+     if(s.marks[key]) {
+       const [u,v]=s.marks[key],mark=el('mark')
+       mark.hidden=false;mark.style.left=(100*(.5+(u-.5)*8/9))+'%';mark.style.top=(v*100)+'%'
+     }
+   }
+ }
+ put('input',JSON.stringify({request:s.intent,skills:s.skills},null,2));put('results',JSON.stringify({checks:s.report,cost_s:s.cost},null,2))
+}
+onhashchange=show;show()
+el('photo').onclick=()=>document.fullscreenElement?document.exitFullscreen():el('photo').requestFullscreen()
+onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const k=Object.keys(views);go(idx,k[(k.indexOf(view)+(e.key==='ArrowLeft'?-1:1)+k.length)%k.length])}}
+</script></html>

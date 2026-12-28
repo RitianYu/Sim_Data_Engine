@@ -1,0 +1,74 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Real2Sim · X5 动作回放</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f5;color:#172c30;font:15px/1.55 system-ui,"PingFang SC",sans-serif}main{max-width:1536px;margin:auto;padding:24px 3%}header,nav,.line{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between}b{font-size:11px;letter-spacing:2px;color:#156959}
+h1{font-size:26px;margin:4px 0 12px}h3{margin:0 0 10px;font-size:16px}.note{color:#54666a;font-size:13px}
+section,nav,article{margin:14px 0}button,select{border:1px solid #c6d2ce;padding:7px 13px;font:inherit;font-size:14px;background:white;border-radius:6px;cursor:pointer;color:inherit}button:disabled{opacity:.45}
+#play{background:#135c4e;color:white}input{flex:1;min-width:120px;accent-color:#135c4e}#views{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}figure{margin:0}figcaption{font-weight:600;margin-bottom:6px}img{display:block;width:100%;border-radius:7px;cursor:zoom-in;background:#283333}#step{font-variant-numeric:tabular-nums}article{background:white;border:1px solid #dfe6e2;border-radius:9px;padding:18px}
+aside{display:grid;grid-template-columns:1fr 1.45fr;gap:14px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13px}td,th{padding:6px 4px;text-align:right;border-bottom:1px solid #ecf0ee}td:first-child,th:first-child{text-align:left}#table{overflow:auto}#summary{font-size:17px}pre{font-size:12px;white-space:pre-wrap}dialog{padding:0;border:none;background:transparent;max-width:96vw}dialog img{width:min(90vw,105vh);cursor:zoom-out}dialog::backdrop{background:#101b20cf}#status{color:#105d48;font-weight:600}
+@media(max-width:840px){aside{display:block}#views{grid-template-columns:1fr 1fr}figure:first-child{grid-column:1/-1}main{padding:16px}article{padding:12px}}
+</style>
+<main><header><div><b>REAL2SIM &nbsp; / &nbsp; X5</b><h1>双臂动作与三路视觉反馈</h1></div><select id="run" aria-label="运行记录"></select></header>
+<div class="note" id="info"></div><nav><button id="prev">上一步</button><button id="play">播放</button><button id="next">下一步</button><input id="slider" aria-label="动作轮次" type="range" min="0" value="0"><span id="step"></span></nav>
+<div class="line"><strong id="status"></strong><span class="note" id="detail"></span><button id="after">查看动作后</button></div>
+<section id="views"></section><p class="note" id="gates"></p>
+<aside><article><h3>本轮标注</h3><div id="summary"></div><p id="predict"></p><details><summary>原始动作与已有标注</summary><pre id="raw"></pre></details></article>
+<article><h3>实测状态与指令 <span class="note">cm · rad · 夹爪指令按正负开合</span></h3><div id="table"></div></article></aside>
+<div class="note">按宏动作播放，间隔不代表仿真时间。使用方向键切换，点击图片放大。任务检查仅供复核，未作为策略输入。未发布 SFT 样本。</div></main>
+<dialog id="zoom"><img id="large" alt="放大"></dialog>
+<script>
+const runs=/*DATA*/;
+const el=id=>document.getElementById(id);
+let index=0,i=0,timer=null,post=false;
+const rows=()=>runs[index].rows;
+runs.forEach(({metrics:m},j)=>{
+ const name=({expert:"cuRobo 专家",teacher:"GPT 自主操作",probe:"固定动作探针",relay:"受控交互"})[m.mode];
+ el("run").add(new Option((j+1)+" · "+name+" · "+m.turns+" 轮",j));
+});
+function draw(){
+ const m=runs[index].metrics,a=rows()[i],b=rows()[i+1],d=a.decision,c=post&&b?b:a;
+ el("slider").max=m.turns;el("slider").value=i;
+ el("prev").disabled=!i;el("next").disabled=!b;el("after").disabled=!b;
+ el("after").textContent=post?"查看动作前":"查看动作后";
+ el("step").textContent="第 "+i+" 步 / "+m.turns;
+ el("info").textContent="Isaac Sim   ·   Path Tracing 16 spp   ·   "+m.frames+" 张图   ·   "+m.physical_steps+" 个物理步   ·   到位动作最大位置误差 "+m.max_reached_mm.toFixed(2)+" mm";
+ el("status").textContent=!b?"终态":post?"动作后":"动作前";
+ const context=a.kept==null?"":" · 上下文 "+a.kept+" 张图";
+ el("detail").textContent="物理步 "+c.step+" · 操作时间 "+((c.step-1500)/250).toFixed(2)+" s"+(b?" · "+a.status+" · 本次用 "+a.steps+" 个物理步"+context:"");
+ if(m.reproduced!==undefined)el("info").textContent+=" · 独立重放"+(m.reproduced?"一致":"不一致")+" · 任务"+(m.task_verified?"通过":"未通过");
+ const labels={pinch:"双指接触",lift:"抬升",carry:"持续夹持搬运",release:"脱离夹爪",opened:"主动张开",inside_target:"到达目标区域",stable:"稳定",pear:"梨在原碗",upright:"保持直立",neighbors:"相邻物体稳定",home:"已回位"};
+ el("gates").textContent=c.gates?"截至当前画面 · "+Object.keys(labels).filter(k=>c.gates[k]).map(k=>labels[k]).join(" ／ "):"";
+ el("views").replaceChildren();
+ c.images.forEach((uri,j)=>{
+  const f=document.createElement("figure"),cap=document.createElement("figcaption"),im=new Image();
+  cap.textContent=["头部","左腕","右腕"][j];im.src=uri;im.alt=cap.textContent;
+  im.onclick=()=>{stop();el("large").src=uri;el("zoom").showModal()};
+  f.append(cap,im);el("views").append(f);
+ });
+ el("summary").textContent=d?.decision_summary||(d?(m.mode==="expert"?"cuRobo 专家动作 · 未生成 Think":"无同步说明"):"终态只保留观测");
+ el("predict").textContent=d?.expected_feedback?"预期反馈 · "+d.expected_feedback:"";
+ el("raw").textContent=d?JSON.stringify(d,null,2):"";
+ const table=document.createElement("table");
+ for(const label of ["手臂","X","Y","Z","Roll","Pitch","Yaw","开口"]){if(!table.rows.length)table.insertRow();table.rows[0].insertCell().textContent=label}
+ for(const [key,name] of [["left","左"],["right","右"]]){
+  for(const [label,v] of [["实测",a.state],["指令",d?.action],["反馈",b?.state]]){
+   if(!v)continue;
+   const row=table.insertRow();row.insertCell().textContent=name+" · "+label;
+   const arm=v[key+"_arm"];
+   for(const value of [arm.x,arm.y,arm.z,arm.roll,arm.pitch,arm.yaw,v[key+"_gripper"].width])row.insertCell().textContent=value;
+  }
+ }
+ el("table").replaceChildren(table);
+}
+function stop(){clearInterval(timer);timer=null;el("play").textContent="播放"}
+function go(n){post=false;i=Math.max(0,Math.min(n,rows().length-1));draw()}
+el("run").onchange=e=>{stop();index=+e.target.value;go(0)};
+el("slider").oninput=e=>{stop();go(+e.target.value)};
+el("prev").onclick=()=>{stop();go(i-1)};el("next").onclick=()=>{stop();go(i+1)};
+el("after").onclick=()=>{stop();post=!post;draw()};
+el("play").onclick=()=>{if(timer)return stop();if(i===rows().length-1)go(0);el("play").textContent="暂停";timer=setInterval(()=>{go(i+1);if(i===rows().length-1)stop()},1200)};
+el("zoom").onclick=()=>el("zoom").close();
+document.onkeydown=e=>{if(!el("zoom").open&&["ArrowLeft","ArrowRight"].includes(e.key)&&e.target.tagName!=="SELECT"){e.preventDefault();stop();go(i+(e.key==="ArrowLeft"?-1:1))}};
+draw()
+</script></html>

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Real2Sim · 修订资产的抓取对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f5;color:#162f37;font:14px/1.55 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1360px;padding:18px 25px 40px;margin:auto}h1{font-size:25px;margin:4px 0}header,.bar,.info,.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}small,summary{color:#506871}header{margin-bottom:15px}.stat{font-size:20px;font-weight:650}button,select{border:1px solid #cad6d9;background:#fff;color:inherit;font:inherit;cursor:pointer;padding:6px 11px;border-radius:7px}button:hover{border-color:#005e65}.active,#play{background:#045d60;color:#fff;border-color:#045d60}nav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}nav button{font-size:13px;padding:5px 10px}nav .focus{border-bottom:3px solid #d69847}#scrub{width:100%;margin:8px 0;accent-color:#006d73}article,details,.panel{background:white;border-radius:12px;border:1px solid #d8e1e3;overflow:hidden}.panel,details{padding:10px 15px}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:12px}.top,.info,.caption{padding:9px 13px}.top{font-size:16px}.top small{font-size:13px}img{width:100%;display:block;cursor:zoom-in}.info{justify-content:space-around}.info b{display:block;font-size:18px}.ok{color:#07715b}.bad{color:#ad461c}.caption{background:#f7fafa;border-top:1px solid #e8eded}#label{font-weight:650;font-size:16px}.bar{justify-content:flex-start}details{margin:10px 0;overflow:auto}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}dialog{border:0;padding:0;max-width:95vw}dialog img{width:min(94vw,118vh);cursor:zoom-out}dialog::backdrop{background:#000b}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:left;border-bottom:1px solid #dfe7e8;padding:6px 11px}p{margin:8px 0}@media(max-width:760px){main{padding:10px}.pair{grid-template-columns:1fr}.info b{font-size:15px}.stat{font-size:16px}}
+</style>
+<main>
+<header><div><small>REAL2SIM　 /　 X5　 /　 cuRobo + PhysX</small><h1>碰撞体修订后，重新规划能改善抓取吗？</h1></div><div><small>PhysX 抓取</small><div class="stat" id="pick"></div></div><div><small>抓取与接触联合验收</small><div class="stat" id="gate"></div></div></header>
+<details id="detail"><summary>逐例指标与抓姿变化 · 旧轨迹 → 新轨迹</summary><table><thead><tr><th>目标</th><th>宏动作数</th><th>抓取中心变化</th><th>夹爪偏航变化</th><th>最大偏差 mm</th><th>联合验收</th></tr></thead><tbody id="list"></tbody></table></details>
+<nav id="scenes"></nav>
+<div class="panel">
+<div class="top" style="padding:0"><div id="label"></div><select id="camera" aria-label="相机"><option value="active">操作臂腕部</option><option value="head">头部</option><option value="left_wrist">左腕</option><option value="right_wrist">右腕</option></select></div>
+<input id="scrub" type="range" min="0" aria-label="阶段">
+<div class="bar"><button id="play">播放</button><button id="prev">上一步</button><button id="next">下一步</button><button id="pre">闭合前</button><button id="pinch">闭合</button><button id="up">抬升结束</button><button id="hold">保持 1 秒</button><button id="end">保持 5 秒</button></div></div>
+<div class="pair"><article id="old"></article><article id="new"></article></div>
+<p><small>橙线标记上轮未通过的目标。两侧均为同一修订资产。夹指偏差基于三维可见网格，正数是空隙，负数是发生相交后沿开指方向的退让距离。闭合前不计。单击画面可放大。</small></p>
+<details><summary>本帧动作和抓取位姿</summary><pre id="json"></pre></details>
+<details><summary>如何读图和判断通过</summary><p>旧轨迹是在修订后的场景执行原动作。右侧展示重新选抓姿和 cuRobo 求解后选定的实测轨迹，可能包含首次失败后的重试。采用相同机械臂、起始状态和碰撞体。两侧分别渲染于各自实测姿态，腕部视点会随抓姿改变。</p><p>按闭合、举升完成和保持时刻对齐。期间步数不等时，按阶段进度选择最近的真实宏动作帧，可能重复显示。每侧显示原物理步和动作序号。保持阶段执行最后的驱动。每帧均为三路相机同步采样，640 × 480，16 spp Path Tracing。</p><p>通过要求在动作结束后 1 秒及 5 秒均通过 Pick 检查。从闭合完成到 5 秒末尾，每个 250 Hz 仿真采样点两指最大绝对偏差不超过 1 mm，后滚 5 秒双指接触率至少 90%。整轨最大偏差包含掉落后距离。相对位姿以闭合完成时刻为参照，计算物体原点相对 link6 的最大位移和相对转角，不计入验收。逐步数据见离线包 CSV。仅用于诊断。</p></details>
+</main><dialog id="zoom"><img id="large" alt="原尺寸画面"></dialog>
+<script>
+"use strict";
+const cases=/*DATA*/;
+const $=id=>document.getElementById(id),sides=["old","new"];
+let data,i,timer=null;
+const esc=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+const pass=b=>b?"通过":"失败",fmt=x=>x==null?"—":(x>0?"+":"")+x.toFixed(3);
+function diff(x){
+ let d=x.old.grasp.center_base_m.map((a,i)=>a-x.new.grasp.center_base_m[i]);
+ return [(Math.hypot(...d)*1000).toFixed(1)+" mm",Math.abs(((x.new.grasp.yaw_rad-x.old.grasp.yaw_rad)*180/Math.PI+540)%360-180).toFixed(1)+"°"]
+}
+for(let [id,key] of [["pick","physical"],["gate","gate"]])$(id).textContent=sides.map(s=>cases.filter(x=>x[s][key]).length+" / "+cases.length).join(" → ");
+$("list").innerHTML=cases.map(x=>'<tr><td><button data-id="'+esc(x.id)+'">'+esc(x.id)+' '+esc(x.target)+'</button></td><td>'+x.old.steps+' → '+x.new.steps+'</td><td>'+diff(x).join("</td><td>")+'</td><td>'+x.old.peak.toFixed(2)+' → '+x.new.peak.toFixed(2)+'</td><td>'+pass(x.old.gate)+' → '+pass(x.new.gate)+'</td></tr>').join("");
+function draw(){
+ const cam=$("camera").value==="active"?data.arm+"_wrist":$("camera").value;
+ const end=data.sync.length-4,stage=i===0?"初始":i===data.close?"闭合":i===data.close-1?"闭合前":i<data.close?"接近":i<end?"抬升":i===end?"抬升结束":"保持 "+[.5,1,5][i-end-1]+" 秒";
+ $("label").textContent=data.id+"　"+data.target+"　"+(data.arm==="left"?"左臂":"右臂")+"　/　"+stage+"　"+(i+1)+" / "+data.sync.length;
+ $("scrub").value=i;let logs={};
+ for(let [j,k]of sides.entries()){
+  let p=data[k],idx=data.sync[i][j],f=p.frames[idx],pad=f.pads_mm||[null,null];
+  logs[k]={grasp:p.grasp,step:f.step,action:idx>0&&idx<=p.steps?p.actions[idx-1]:null};
+  let cells=pad.map((v,l)=>'<div><small>link'+(7+l)+' · mm</small><b class="'+(v===null?'':Math.abs(v)>1?'bad':'ok')+'">'+fmt(v)+'</b></div>').join("");
+  $(k).innerHTML='<div class="top"><strong>'+(j?'重新规划':'沿用旧轨迹')+'</strong><small>动作 '+Math.min(idx,p.steps)+' / '+p.steps+'　物理步 '+f.step+'</small><b class="'+(p.gate?'ok':'bad')+'">联合'+pass(p.gate)+'</b></div><img src="data:image/webp;base64,'+f.images[cam]+'" alt="腕部及头部观测"><div class="info">'+cells+'<div><small>抬升 · mm</small><b>'+f.lift_mm.toFixed(1)+'</b></div><div><small>当前接触</small><b>'+f.contact.filter(Boolean).length+' / 2</b></div></div><div class="caption">PhysX '+pass(p.physical)+'　·　整轨最大偏差 '+p.peak.toFixed(3)+' mm　·　5 秒双指接触率 '+(p.rate*100).toFixed(1)+'%<br>抓取中心变化 '+(j?diff(data)[0]:'参照')+'　·　偏航变化 '+(j?diff(data)[1]:'参照')+'　·　提前停止 '+p.stopped+' 步<br>闭合后相对夹爪的最大位姿变化 '+p.relative_mm.toFixed(1)+' mm · '+p.relative_deg.toFixed(1)+'°</div>';
+ }
+ $("json").textContent=JSON.stringify(logs,null,2)
+}
+function stop(){if(timer!==null)clearInterval(timer);timer=null;$("play").textContent="播放"}
+function go(j){stop();i=Math.min(data.sync.length-1,Math.max(0,j));draw()}
+function choose(id){
+ data=cases.find(x=>x.id===id)||cases.find(x=>!x.old.gate)||cases[0];
+ $("scenes").innerHTML=cases.map(x=>'<button data-id="'+esc(x.id)+'" class="'+(x===data?'active ':'')+(x.old.gate?'':'focus')+'">'+esc(x.id)+'　'+esc(x.target)+'</button>').join("");
+ $("scrub").max=data.sync.length-1;go(data.sync.length-2)
+}
+$("scenes").onclick=$("list").onclick=e=>{if(e.target.dataset.id){let id=e.target.dataset.id;history.replaceState(null,"","#"+id);$("detail").open=false;choose(id)}};
+$("prev").onclick=()=>go(i-1);$("next").onclick=()=>go(i+1);
+$("pre").onclick=()=>go(data.close-1);$("pinch").onclick=()=>go(data.close);$("up").onclick=()=>go(data.sync.length-4);
+$("hold").onclick=()=>go(data.sync.length-2);$("end").onclick=()=>go(data.sync.length-1);
+$("scrub").oninput=e=>go(+e.target.value);$("camera").onchange=draw;
+$("play").onclick=()=>{if(timer!==null){stop();return}if(i>=data.sync.length-2)go(0);$("play").textContent="暂停";timer=setInterval(()=>{if(i===data.sync.length-1)stop();else{i++;draw()}},760)};
+for(const x of sides)$(x).onclick=e=>{if(e.target.tagName==="IMG"){stop();$("large").src=e.target.src;$("zoom").showModal()}};
+$("zoom").onclick=()=>$("zoom").close();
+window.onkeydown=e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;if(e.key==="ArrowLeft")go(i-1);if(e.key==="ArrowRight")go(i+1)};
+window.onhashchange=()=>choose(location.hash.slice(1));choose(location.hash.slice(1));
+</script></html>

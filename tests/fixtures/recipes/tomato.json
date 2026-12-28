@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "mode": "create",
+  "task": "tomato_in_bowl",
+  "prompt": "家庭厨房浅色木桌上有两个番茄、不锈钢碗、陶瓷杯、透明瓶和香蕉。左臂推碗，右臂将番茄放入碗中。",
+  "input_mode": "prompt",
+  "asset_source": "procedural",
+  "reference_generation": {
+    "enabled": false
+  }
+}

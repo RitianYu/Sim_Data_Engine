@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "mode": "batch",
+  "input_mode": "prompt",
+  "task": "apple_transfer",
+  "base": "lounge_sunroom_001-fe37770c5be62809",
+  "count": 10,
+  "seed": 458
+}
