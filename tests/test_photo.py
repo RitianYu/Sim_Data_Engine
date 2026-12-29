@@ -14,13 +14,13 @@ from real2sim.harness.photo import CRITERIA, check_x5, groups, rating
 class StudyTests(TestCase):
     def test_review(self):
         self.assertIsNone(rating({})["score"])
-        review = dict(
-            scores={k: 9 for k in CRITERIA},
-            evidence=["paired"],
-            independent=True,
-            blockers=[],
-        )
-        self.assertEqual(rating(review), dict(score=90.0, status="pass"))
+        review = {
+            "scores": {k: 9 for k in CRITERIA},
+            "evidence": ["paired"],
+            "independent": True,
+            "blockers": [],
+        }
+        self.assertEqual(rating(review), {"score": 90.0, "status": "pass"})
         self.assertEqual(
             rating(dict(review, blockers=["reflection"]))["status"], "review"
         )
@@ -28,16 +28,16 @@ class StudyTests(TestCase):
         review["scores"]["consistency"] = 7
         self.assertEqual(rating(review)["status"], "review")
         with self.assertRaises(ValueError):
-            rating(dict(scores=dict(camera=10)))
+            rating({"scores": {"camera": 10}})
 
     def test_bad_component(self):
-        validate_profile(dict(micro={"bottle": "dew"}), ["bottle"], "detail")
+        validate_profile({"micro": {"bottle": "dew"}}, ["bottle"], "detail")
         for bad in (
             {},
-            dict(views={"../other": []}),
-            dict(micro={"absent": "foam"}),
-            dict(labels=[dict(target="unknown")]),
-            dict(shade="sash", strength=8),
+            {"views": {"../other": []}},
+            {"micro": {"absent": "foam"}},
+            {"labels": [{"target": "unknown"}]},
+            {"shade": "sash", "strength": 8},
         ):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 validate_profile(bad, ["bottle"], "detail")
@@ -49,7 +49,7 @@ class StudyTests(TestCase):
     def test_artwork(self):
         with TemporaryDirectory() as folder:
             dest = Path(folder)
-            printed_stock([dict(lines=["Order 12", "Tea"])], dest)
+            printed_stock([{"lines": ["Order 12", "Tea"]}], dest)
             self.assertGreater((dest / "print0.png").stat().st_size, 1000)
 
     @patch("real2sim.harness.photo.root", return_value=Path("/library"))
@@ -67,18 +67,18 @@ class StudyTests(TestCase):
                 study.mkdir(parents=True)
                 write(
                     study / "study.json",
-                    dict(
-                        id="S016",
-                        source="test",
-                        variant=tag,
-                        width=1600,
-                        samples=96,
-                        profile={},
-                    ),
+                    {
+                        "id": "S016",
+                        "source": "test",
+                        "variant": tag,
+                        "width": 1600,
+                        "samples": 96,
+                        "profile": {},
+                    },
                 )
                 write(
                     study / "capture.json",
-                    dict(centers={"a": [0, 1, 2]}, views=dict(wide=1, close=2)),
+                    {"centers": {"a": [0, 1, 2]}, "views": {"wide": 1, "close": 2}},
                 )
             self.assertEqual(len(groups(args)["S016"]), 3)
             with self.assertRaisesRegex(ValueError, "Incomplete X5"):
@@ -97,8 +97,8 @@ class StudyTests(TestCase):
 
         with TemporaryDirectory() as folder:
             d = Path(folder)
-            cfg = dict(expected={"cup": True}, profile={"labels": [{}]})
-            record = dict(finishes={"ink": "paper"}, extras={"cup": 1})
+            cfg = {"expected": {"cup": True}, "profile": {"labels": [{}]}}
+            record = {"finishes": {"ink": "paper"}, "extras": {"cup": 1}}
             (d / "study.blend").touch()
             (d / "finish_cup.usdc").touch()
             (d / "textures").mkdir()
@@ -121,6 +121,6 @@ class StudyTests(TestCase):
             worker = path / "work" / "x5"
             worker.mkdir(parents=True)
             (worker / "exit").write_text("0")
-            write(worker / "complete.json", dict(poses=["registered"]))
+            write(worker / "complete.json", {"poses": ["registered"]})
             with self.assertRaisesRegex(ValueError, "coverage"):
                 check_x5(path, ["registered"])

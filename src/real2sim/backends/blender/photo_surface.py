@@ -174,4 +174,4 @@ def augment(scene, cfg, recipe, roots, out):
         from photo_detail import decorate
 
         extras = decorate(scene, profile, recipe, roots, out)
-    return dict(finishes=finishes, extras=extras)
+    return {"finishes": finishes, "extras": extras}

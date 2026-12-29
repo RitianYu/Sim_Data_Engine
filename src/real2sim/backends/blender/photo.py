@@ -65,7 +65,7 @@ scene.render.image_settings.color_mode = "RGB"
 scene.render.image_settings.file_format = "OPEN_EXR"
 scene.render.image_settings.color_depth = "16"
 scene.render.use_file_extension = True
-record = dict(centers={k: list(v) for k, v in centers.items()}, views={}, lamps=[])
+record = {"centers": {k: list(v) for k, v in centers.items()}, "views": {}, "lamps": []}
 if base:
     scene.world.color = (0.32, 0.35, 0.42)
     lights = [
@@ -82,7 +82,7 @@ record["sky"] = list(scene.world.color)
 for i, (offset, watts, w, h, color) in enumerate(lights):
     sun = not h
     lamp = b.data.lights.new("Sun" if sun else "Panel", "SUN" if sun else "AREA")
-    ob = b.data.objects.new("Studio %02d" % i, lamp)
+    ob = b.data.objects.new(f"Studio {i:02d}", lamp)
     scene.collection.objects.link(ob)
     ob.location = center + Vector(offset)
     ob.rotation_euler = (-Vector(offset)).to_track_quat("-Z", "Y").to_euler()
@@ -106,12 +106,12 @@ for name, (eye, look, lens, fstop) in views.items():
     sensor.dof.aperture_blades = 7
     sensor.dof.focus_distance = (look - eye).length
     b.context.view_layer.update()
-    record["views"][name] = dict(
-        matrix=[list(v) for v in camera.matrix_world],
-        lens=lens,
-        fstop=fstop,
-        distance=sensor.dof.focus_distance,
-    )
+    record["views"][name] = {
+        "matrix": [list(v) for v in camera.matrix_world],
+        "lens": lens,
+        "fstop": fstop,
+        "distance": sensor.dof.focus_distance,
+    }
 scene.camera = b.data.objects["wide"]
 if cfg["variant"] == "detail":
     b.ops.wm.save_as_mainfile(

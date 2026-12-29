@@ -57,7 +57,7 @@ def render(out):
         fx = c.GetFocalLengthAttr().Get() * 640 / c.GetHorizontalApertureAttr().Get()
         if np.max(abs(T - refs[i])) > 1e-5 or abs(fx - cal["K"][i][0][0]) > 0.001:
             raise ValueError("Unmatched calibration " + key)
-        cameras[key] = dict(T_world_gl=T.tolist(), fx=fx)
+        cameras[key] = {"T_world_gl": T.tolist(), "fx": fx}
         streams[key] = reader(path, (640, 480))
     desired = settings("PathTracing", 16, True)
     if (
@@ -83,27 +83,27 @@ def render(out):
         Path(sys.executable).parents[1]
         / "lib/python3.11/site-packages/isaacsim/VERSION"
     )
-    report = dict(
-        cameras=cameras,
-        settings=desired,
-        objects=objects,
-        task_verified=False,
-        isaac=version.read_text().strip(),
-        usd=Usd.GetVersion(),
-        numpy=np.__version__,
-    )
+    report = {
+        "cameras": cameras,
+        "settings": desired,
+        "objects": objects,
+        "task_verified": False,
+        "isaac": version.read_text().strip(),
+        "usd": Usd.GetVersion(),
+        "numpy": np.__version__,
+    }
     (preview / "capture.json").write_text(json.dumps(report, indent=2))
     capture(stage, raw, cal, names, meta, preview, streams, desired)
     stage.GetRootLayer().Export(str(out / "visual_only.usda"))
     (SLOT / "complete.json").write_text(
-        json.dumps(dict(poses=list(meta["inspection_poses"])))
+        json.dumps({"poses": list(meta["inspection_poses"])})
     )
 
 
 app = start("PathTracing")
 try:
     render(Path(sys.argv[1]))
-except BaseException:
+except BaseException:  # noqa: BLE001 - log and force a nonzero exit before Kit teardown
     traceback.print_exc()
     sys.stderr.flush()
     os._exit(1)

@@ -282,7 +282,7 @@ def label(scene, root, objects, card, index, out):
         faces.extend(tuple(i + start for i in p.vertices) for p in source.data.polygons)
     tree = BVHTree.FromPolygons(verts, faces)
     radius = max(v.xy.length for v in verts)
-    obj = paper(scene, dict(pose=[0, 0, 0, 0, 1, 1]), out / f"print{index}.png")
+    obj = paper(scene, {"pose": [0, 0, 0, 0, 1, 1]}, out / f"print{index}.png")
     for v in obj.data.vertices:
         u, d, _ = v.co
         angle = card["angle"] + u * card["width"] / radius

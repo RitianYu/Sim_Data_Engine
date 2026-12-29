@@ -36,15 +36,21 @@ def groups(args):
     return rows
 
 
-CRITERIA = dict(
-    geometry=20, materials=20, light=15, wear=15, context=10, camera=10, consistency=10
-)
+CRITERIA = {
+    "geometry": 20,
+    "materials": 20,
+    "light": 15,
+    "wear": 15,
+    "context": 10,
+    "camera": 10,
+    "consistency": 10,
+}
 SENSORS = ("cam_head", "cam_left_wrist", "cam_right_wrist")
 
 
 def rating(review):
     if not review.get("scores"):
-        return dict(status="pending", score=None)
+        return {"status": "pending", "score": None}
     scores = review["scores"]
     if set(scores) != set(CRITERIA) or not all(
         type(v) in (float, int) and 0 <= v <= 10 for v in scores.values()
@@ -58,7 +64,7 @@ def rating(review):
         and review.get("independent") is True
         and bool(review.get("evidence"))
     )
-    return dict(status="pass" if passed else "review", score=value)
+    return {"status": "pass" if passed else "review", "score": value}
 
 
 def check_x5(path, poses):
@@ -131,16 +137,16 @@ def compare(args, rows):
         raise ValueError("Check exposure, seed and camera coverage")
     developed = {j["src"]: Path(j["dest"]) for j in jobs}
     index = []
-    evidence = dict(
-        scenes={},
-        criteria=CRITERIA,
-        minimum=90,
-        minimum_dimension=8,
-        gain=jobs[0]["gain"],
-        seed=jobs[0]["seed"],
-        task_verified=False,
-        real_pair=False,
-    )
+    evidence = {
+        "scenes": {},
+        "criteria": CRITERIA,
+        "minimum": 90,
+        "minimum_dimension": 8,
+        "gain": jobs[0]["gain"],
+        "seed": jobs[0]["seed"],
+        "task_verified": False,
+        "real_pair": False,
+    }
     packed = {}
 
     def asset(name, file, wh, raw=False):
@@ -151,10 +157,10 @@ def compare(args, rows):
             pixels = np.asarray(im)
             if pixels.std() < 5:
                 raise ValueError("Empty image " + str(file))
-            summary = dict(
-                white=round(float((pixels.min(2) >= 253).mean() * 100), 4),
-                black=round(float((pixels.max(2) <= 6).mean() * 100), 4),
-            )
+            summary = {
+                "white": round(float((pixels.min(2) >= 253).mean() * 100), 4),
+                "black": round(float((pixels.max(2) <= 6).mean() * 100), 4),
+            }
             buf = io.BytesIO()
             im.save(
                 buf,
@@ -197,18 +203,18 @@ def compare(args, rows):
         settings = x5["base"][0]["settings"]
         metrics = {}
         review = notes.get(key, {})
-        info = dict(
-            title=cfg["title"],
-            id=key,
-            poses=poses,
-            images={},
-            notes=review.get("notes", []),
-            width=cfg["width"],
-            samples=cfg["samples"],
-            objects=len(cfg["expected"]),
-            materials=len(features["finishes"]),
-            scores=rating(review),
-        )
+        info = {
+            "title": cfg["title"],
+            "id": key,
+            "poses": poses,
+            "images": {},
+            "notes": review.get("notes", []),
+            "width": cfg["width"],
+            "samples": cfg["samples"],
+            "objects": len(cfg["expected"]),
+            "materials": len(features["finishes"]),
+            "scores": rating(review),
+        }
         for variant, path in cases.items():
             links = {}
             for name in ("wide", "close"):
@@ -237,18 +243,18 @@ def compare(args, rows):
                         )
             info["images"][variant] = links
         index.append(info)
-        evidence["scenes"][key] = dict(
-            release=source.parents[1].name,
-            objects=info["objects"],
-            x5_pairs=3 * (len(poses) + 1),
-            settings=settings,
-            poses=poses,
-            matched=True,
-            metrics=metrics,
-            additions=features["extras"],
-            rating=rating(review),
-            review=review,
-        )
+        evidence["scenes"][key] = {
+            "release": source.parents[1].name,
+            "objects": info["objects"],
+            "x5_pairs": 3 * (len(poses) + 1),
+            "settings": settings,
+            "poses": poses,
+            "matched": True,
+            "metrics": metrics,
+            "additions": features["extras"],
+            "rating": rating(review),
+            "review": review,
+        }
         print("VERIFIED", key, 3 * (len(poses) + 1), flush=True)
     evidence["image_count"] = len(packed)
     write(out / "evidence.json", evidence)
@@ -260,6 +266,6 @@ def compare(args, rows):
                 "这是轻量离线版。图片缩小后使用 JPEG 压缩，界面标注采集分辨率",
             )
         page = json.dumps(
-            dict(data=index, files=assets), ensure_ascii=False, separators=(",", ":")
+            {"data": index, "files": assets}, ensure_ascii=False, separators=(",", ":")
         )
         dest.write_text(template.replace("__PAYLOAD__", page.replace("<", r"\u003c")))

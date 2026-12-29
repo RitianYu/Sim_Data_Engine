@@ -146,12 +146,12 @@ def develop(out, rows, gain):
         for variant, path in cases.items():
             for name in ("wide", "close"):
                 jobs.append(
-                    dict(
-                        src=str(path / (name + ".exr")),
-                        gain=gain,
-                        seed=41,
-                        dest=str(out / f"{key}-{variant}-{name}.png"),
-                    )
+                    {
+                        "src": str(path / (name + ".exr")),
+                        "gain": gain,
+                        "seed": 41,
+                        "dest": str(out / f"{key}-{variant}-{name}.png"),
+                    }
                 )
     engine.write(out / "jobs.json", jobs)
     subprocess.run(
