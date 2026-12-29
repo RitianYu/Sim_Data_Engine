@@ -1,6 +1,8 @@
 # Real2Sim
 
 **Active development · 0.1.0 release candidate**　[安装](docs/installation.md) · [能力与计划](ROADMAP.md) · [第三方资源](THIRD_PARTY.md)
+[冻结场景的同机位视觉升级与对照](docs/photo.md)
+
 
 从文字、图像、视频或带标注的示范出发，构建可复验的机器人场景、实测轨迹与训练数据。Agent 理解需求、制作资产和审阅画面，工具负责执行、校验和留档。工作目录与数据保留在执行主机。
 

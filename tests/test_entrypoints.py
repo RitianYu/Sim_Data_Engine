@@ -96,6 +96,7 @@ class CommandTests(unittest.TestCase):
             "library": "supports",
             "diagnose": "probe-joints",
             "recipe": "inspect tests/fixtures/recipes/lounge.json",
+            "photo": "cycles S041 study --variant base --gpu 0",
             "motion": "verify candidate",
             "labels": "verify dataset",
             "inference": "status queue",

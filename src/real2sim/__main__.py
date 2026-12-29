@@ -2,7 +2,7 @@
 
 import argparse
 
-from .commands import diagnose, library, recipe
+from .commands import diagnose, library, recipe, photo
 from .harness import cli as agent
 from .labels import cli as labels
 from .inference import cli as inference
@@ -16,6 +16,7 @@ GROUPS = dict(
     library=library,
     diagnose=diagnose,
     recipe=recipe,
+    photo=photo,
 )
 
 
