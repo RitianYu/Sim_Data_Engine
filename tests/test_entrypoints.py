@@ -98,6 +98,7 @@ class CommandTests(unittest.TestCase):
             "recipe": "inspect tests/fixtures/recipes/lounge.json",
             "motion": "verify candidate",
             "labels": "verify dataset",
+            "inference": "status queue",
         }
         self.assertEqual(set(requests), set(GROUPS))
         for group, cmd in requests.items():

@@ -9,11 +9,12 @@ def start(mode):
     from isaacsim import SimulationApp
 
     print("IS", sys.executable, mode, os.environ["GPU"], flush=True)
+    scratch = Path(os.environ["R2S_ISAAC_SCRATCH"])
     args = [
         "--portable",
         "--portable-root",
-        str(SLOT / "kit"),
-        f"--/UJITSO/datastore/localCachePath={SLOT}/mesh",
+        str(scratch / "kit"),
+        f"--/UJITSO/datastore/localCachePath={scratch}/mesh",
         "--/renderer/multiGpu/enabled=false",
         "--/app/asyncRendering=false",
         "--/app/asyncRenderingLowLatency=false",

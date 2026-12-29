@@ -31,10 +31,31 @@ def summarize(code, status, bad_action=False):
     )
 
 
-def privileged_hint(text, command):
+def privileged_hint(text, command, *, measured_states=None, include_gap=False):
     """Conservative filter. Semantic review is still required for factual claims."""
     if re.search(r"\b(?:commands?|commanded|issued|setpoint|instructed)\b", text, re.I):
         return "explicit command reference"
+    if measured_states is not None:
+        from .history import NUMBER, measured
+
+        for hit in NUMBER.finditer(text):
+            axes = (
+                {"roll", "pitch", "yaw"}
+                if hit["unit"].lower().startswith("rad")
+                else {"x", "y", "z"}
+            )
+            same = any(
+                v and abs(v) == float(hit["num"])
+                for name, a in command.items()
+                if name.endswith("_arm")
+                for k, v in a.items()
+                if k in axes
+            )
+            if same and not measured(
+                text, hit, *measured_states, include_gap=include_gap
+            ):
+                return "possible copied delta"
+        return None
     values = {
         abs(v)
         for k, a in command.items()
@@ -99,8 +120,22 @@ def assess(out, reviewer, rows):
         scores = {s: summarize(row[s], status, row["avoid"]) for s in STYLES}
         if idx["mode"] == "expert":
             command = read(path / "decision.json")["action"]
+            states = None
+            if idx.get("numeric_review") in (
+                "measured_history",
+                "measured_pose_and_gap",
+            ):
+                states = (
+                    read(turn(root, i - 1) / "obs.json")["state"] if i else None,
+                    read(path / "obs.json")["state"],
+                )
             for style in STYLES:
-                issue = privileged_hint(pairs[i][style], command)
+                issue = privileged_hint(
+                    pairs[i][style],
+                    command,
+                    measured_states=states,
+                    include_gap=idx.get("numeric_review") == "measured_pose_and_gap",
+                )
                 scores[style]["exposure"] = issue
                 if issue:
                     scores[style]["supervise"] = False

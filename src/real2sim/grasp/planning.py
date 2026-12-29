@@ -47,6 +47,61 @@ def operation(scene, raw):
         "jaw_yaw_deg",
         "profile",
     }
+    if "shelf_exit_m" in raw:
+        distance = raw["shelf_exit_m"]
+        require(
+            raw.get("inventory_pose") is True and raw.get("strategy") == "side"
+            and "pick_lift_m" in raw and type(distance) in (float, int)
+            and 0.01 <= distance <= 0.16,
+            "shelf withdrawal requires a saved side pick, explicit lift and 10–160 mm exit",
+        )
+        keys.add("shelf_exit_m")
+        if "shelf_clearance_m" in raw:
+            height = raw["shelf_clearance_m"]
+            require(
+                type(height) in (float, int) and 0.01 <= height <= 0.05,
+                "initial shelf clearance must be 10–50 mm",
+            )
+            keys.add("shelf_clearance_m")
+    if "box_tilt_deg" in raw:
+        angle = raw["box_tilt_deg"]
+        require(
+            "box_z_m" in raw and raw.get("strategy") == "oblique"
+            and type(angle) in (float, int) and 20 <= angle <= 55,
+            "explicit box tilt requires oblique box pick between 20 and 55 degrees",
+        )
+        keys.add("box_tilt_deg")
+        if "box_opposite" in raw:
+            require(type(raw["box_opposite"]) is bool, "expected a boolean box approach flag")
+            keys.add("box_opposite")
+        if "box_shelf_entry_m" in raw:
+            distance = raw["box_shelf_entry_m"]
+            rise = raw.get("box_shelf_rise_m", 0.0)
+            require(
+                raw.get("box_opposite") is True
+                and type(distance) in (int, float) and 0.08 <= distance <= 0.18
+                and type(rise) in (int, float) and 0 <= rise <= 0.04
+                and type(raw.get("pick_lift_m")) in (int, float) and 0.07 <= raw["pick_lift_m"] <= 0.1,
+                "box shelf entry requires a reversed approach, 80–180 mm setback, 0–40 mm rise and 70–100 mm lift",
+            )
+            keys.update(("box_shelf_entry_m", "box_shelf_rise_m"))
+    if "pick_lift_m" in raw or "box_z_m" in raw:
+        require(
+            kind == "pick"
+            and not {"stored_grasp", "source"}.intersection(raw)
+            and (
+                "inventory_pose" not in raw
+                or (raw.get("strategy") == "side" and "box_z_m" not in raw)
+            ),
+            "explicit height requires a free-standing pick",
+        )
+        keys.update(("pick_lift_m", "box_z_m"))
+        for field, lo, hi in (("pick_lift_m", 0.065, 0.135), ("box_z_m", -0.04, 0.04)):
+            if field in raw:
+                value = raw[field]
+                require(type(value) in (float, int) and lo <= value <= hi, "invalid " + field)
+        if "box_z_m" in raw:
+            require("offset_m" not in raw and "jaw_yaw_deg" not in raw, "conflicting box offsets")
     if kind == "pick" and "hold_seconds" in raw:
         from real2sim.tasks.trace import LIMITS
 
@@ -127,6 +182,38 @@ def operation(scene, raw):
         return dict(raw, arm=row["arm"], profile=meta)
     require(local_regions(meta, raw.get("region")), "unknown or unsupported region")
     return {**raw, "profile": meta, "strategy": raw.get("strategy", "top")}
+
+
+def explicit_yaw(region, rotation, canonical, op, variant):
+    """Parallel jaws may swap fingers around a fixed top-down grasp axis."""
+    require(variant == 0, "explicit yaw requires the direct route")
+    angle = np.deg2rad(op["jaw_yaw_deg"])
+    if region["kind"] == "box":
+        require(
+            op["strategy"] == "top" and "source" not in op
+            and abs(np.sin(angle - canonical)) < 1e-6,
+            "explicit box yaw must preserve the free-standing top grasp axis",
+        )
+    else:
+        require(
+            region["kind"] == "cylinder" and abs((rotation @ region["axis"])[2]) > 0.94,
+            "arbitrary yaw requires an upright cylinder",
+        )
+    return angle
+
+
+def box_height_shift(meta, region, rotation, height):
+    """Offset a jaw contact along the long upright face of a single box."""
+    parts = meta["colliders"]
+    require(
+        len(parts) == 1 and parts[0]["shape"] == "box" and region["kind"] == "box",
+        "height requires a single box collider",
+    )
+    box = parts[0]
+    up = (rotation @ rot(box["quat_wxyz"]))[:, 2]
+    require(up[2] >= 0.99, "tilted box")
+    require(abs(height) + 0.012 <= box["size_m"][2], "height outside box face")
+    return height * up
 
 
 def check_path(req, cal, q):
@@ -213,17 +300,18 @@ def plan(scene, cal, op, variant):
     def candidate(r):
         offset, yaw = jaw(r, R, np.deg2rad(params["yaw_deg"]), op.get("offset_m", 0.0))
         if "jaw_yaw_deg" in op:
-            require(
-                r["kind"] == "cylinder"
-                and abs((R @ r["axis"])[2]) > 0.94
-                and not variant,
-                "explicit yaw requires an upright cylinder and the default route",
-            )
-            yaw = np.deg2rad(op["jaw_yaw_deg"])
+            yaw = explicit_yaw(r, R, yaw, op, variant)
+        if "box_z_m" in op:
+            offset = offset + box_height_shift(meta, r, R, op["box_z_m"])
         center = pos[obj] + offset
         center[2] += 0.002
         strategy = op["strategy"]
         tilt = {"top": 0.0, "oblique": -0.22, "side": -np.pi / 2}[strategy]
+        if "box_tilt_deg" in op:
+            require(variant == 0, "explicit box tilt requires direct route")
+            # Mirror the approach about the same closing axis, keeping both jaws on the selected faces.
+            sign = 1 if op.get("box_opposite", False) else -1
+            tilt = sign * np.deg2rad(op["box_tilt_deg"])
         if op.get("inventory_pose"):
             saved = read(scene / "pick_inventory.json")["objects"][obj]["arms"][
                 op["arm"]
@@ -277,6 +365,11 @@ def plan(scene, cal, op, variant):
                 )
         top = max(base_rim + 0.055, rim + 0.051, center[2] + 0.135)
 
+        if "pick_lift_m" in op:
+            require(variant == 0, "explicit pick lift requires direct route")
+            top = center[2] + op["pick_lift_m"]
+            require(top >= base_rim + 0.055, "insufficient clearance over support")
+
         def route(home, move, add):
             if variant:
                 move(
@@ -286,9 +379,29 @@ def plan(scene, cal, op, variant):
                     tilt / 2,
                     (np.pi / 2 + yaw) / 2,
                 )
+            if "box_shelf_entry_m" in op:
+                # Pull away from the upper shelf before turning the wrist toward the opening.
+                front = W[:3, :3] @ np.array([0.0, -1.0, 0.0])
+                require(front[0] < -0.95 and abs(front[2]) < 1e-5 and approach @ front > 0.5,
+                        "expected a front-facing shelf and an outward pregrasp")
+                entry = home[:3, 3] + front * op["box_shelf_entry_m"]
+                move("inbound", entry[:2], home[2, 3] + op.get("box_shelf_rise_m", 0.0), 0, 0)
+                move("align", [entry[0], pre[1]], pre[2] + 0.045, tilt, yaw)
             move("approach", pre[:2], pre[2], tilt, yaw)
             move("pick", center[:2], center[2], tilt, yaw)
-            if op.get("inventory_pose") and strategy == "oblique":
+            if "shelf_exit_m" in op:
+                # Follow the stored approach out of the bay before the final lift.
+                require(abs(approach[2]) < 1e-5, "horizontal shelf approach required")
+                outside = center[:2] + approach[:2] * op["shelf_exit_m"]
+                clear_z = center[2] + op.get("shelf_clearance_m", 0.024)
+                if "shelf_clearance_m" in op:
+                    move("unseat", center[:2], clear_z, tilt, yaw)
+                move("withdraw", outside, clear_z, tilt, yaw)
+                move("lift", outside, top, tilt, yaw)
+            elif "box_shelf_entry_m" in op:
+                move("unseat", center[:2], center[2] + 0.042, tilt, yaw)
+                move("lift", center[:2] + front[:2] * 0.08, top, tilt, yaw)
+            elif op.get("inventory_pose") and strategy == "oblique":
                 move("lift", pre[:2], pre[2], tilt, yaw)
             else:
                 move("lift", center[:2], top + params["rise_m"] * 0.5, tilt, yaw)

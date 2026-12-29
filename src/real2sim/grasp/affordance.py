@@ -136,7 +136,46 @@ def bounds(proxies, R):
     return np.min(low, axis=0), np.max(high, axis=0)
 
 
+def fitted_taper(meta):
+    """Resolve a continuous stack of thin coaxial bands with a support sole."""
+    parts = meta.get("colliders", [])
+    sole = [p for p in parts if p["id"] == "sole" and p["shape"] == "box"]
+    bands = [p for p in parts if p["shape"] == "cylinder"]
+    if len(sole) != 1 or len(bands) < 2 or len(parts) != len(bands) + 1:
+        return None
+    if any(not r["id"].startswith("sole-") for r in meta["regions"]):
+        return None
+    intervals = []
+    for p in bands:
+        if abs(rot(p["quat_wxyz"])[2, 2]) < 0.999999:
+            return None
+        z = p["pos_m"][2]
+        h = p["size_m"][1]
+        intervals.append((z - h, z + h))
+        if np.linalg.norm(p["pos_m"][:2]) > 1e-5:
+            return None
+    intervals.sort()
+    lo, hi = intervals[0]
+    for start, end in intervals[1:]:
+        if start > hi + 1e-5:
+            return None
+        hi = max(hi, end)
+    # Use the full width for the jaws, but center the pads on the sidewalls.
+    low, high = bounds(parts, np.eye(3))
+    if hi - lo < 0.024 or high[2] - hi > 1e-5:
+        return None
+    return dict(
+        id="taper-body", kind="cylinder", axis=[0.0, 0.0, 1.0],
+        center_m=[0.0, 0.0, (lo + hi) / 2],
+        span_m=2 * float(np.max(np.abs([low[:2], high[:2]]))),
+        half_extent_m=(hi - lo) / 2, strategies=list(STRATEGIES),
+    )
+
+
 def local_regions(meta, region):
+    if region == "taper-body":
+        body = fitted_taper(meta)
+        return [body] if body is not None else []
     regions = meta["regions"]
     parts = meta.get("colliders", [])
     # Fitted hulls, stabilizing soles and bands belong to one object. A small

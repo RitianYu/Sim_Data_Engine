@@ -154,6 +154,18 @@ def inherited_bodies(req):
     return result
 
 
+def resting_pose(source, pose, original_yaw):
+    """Displace the released rigid body and rotate about world Z at its resting height."""
+    from scipy.spatial.transform import Rotation
+
+    x, y, yaw = pose
+    q = np.array(source["quat_wxyz"], dtype=float)
+    check(q.shape == (4,) and np.isclose(np.linalg.norm(q), 1.0), "Bad resting rotation")
+    turn = Rotation.from_euler("z", yaw - original_yaw)
+    world = turn * Rotation.from_quat(np.roll(q, -1))
+    return [x, y, source["position_m"][2]], np.roll(world.as_quat(), 1).tolist()
+
+
 def prepare(parent, p, req, path):
     scene = p / "scene"
     scene.mkdir()
@@ -167,10 +179,15 @@ def prepare(parent, p, req, path):
     else:
         info = factory.inspect(path)
         panels = info["recipe"]["panels"]
-    rig = stand.design(req["stand_height_m"], panels, info["parts"])
+    var=req.get("variation",{})
+    relations=var.get("relations",{})
+    rig = stand.design(req["stand_height_m"], panels, info["parts"],var.get("mount"))
     initial = dict(np.load(parent / "scene/initial.npz"))
     cal = stand.configure(read(parent / "scene/calibration.json"), initial, rig)
     names = read(parent / "scene/bodies.json")
+    if var:
+        from real2sim.scenes.variation import configure, place
+        configure(initial, cal, names, var)
     objects = req["objects"]
     check(
         not set(objects).intersection(names + ["table"])
@@ -201,6 +218,11 @@ def prepare(parent, p, req, path):
     cavities = {}
     used = []
     inherited = inherited_bodies(req)
+    rest = req.get("resting_objects", [])
+    if rest:
+        check(inherited and key == "fixture", "Resting poses require inherited fixtures")
+        source = read(Path(req["base"]) / "scene_spec.json")["instances"]
+        original = read(Path(req["base"]) / "request.json")["objects"]
     for k, v in objects.items():
         f, designed, c = item(v)
         physics[k] = inherited.get(k, designed)
@@ -210,16 +232,22 @@ def prepare(parent, p, req, path):
                 f.clearance(o) > 0.012
                 or area["z"] >= top + 0.002
                 or bottom >= area["z"] + v["size_m"][2] + 0.002
-                for o, bottom, top in used
+                for other,o,bottom,top in used
+                if relations.get(k,{}).get("parent")!=other
+                and relations.get(other,{}).get("parent")!=k
             ),
             "Overlapping object: " + k,
         )
-        used.append((f, area["z"], area["z"] + v["size_m"][2]))
+        used.append((k,f, area["z"], area["z"] + v["size_m"][2]))
         if c:
             cavities[k] = c
         x, y, yaw = v["pose"]
         xyz.append([x, y, area["z"] + (0 if c else v["size_m"][2] / 2) + 0.0002])
         quat.append([math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)])
+        if k in rest:
+            check(source[k].get("support") == "table" and not c, "Need direct support")
+            check(source[k].get("panel") == area["id"], "Changed resting panel")
+            xyz[-1], quat[-1] = resting_pose(source[k], v["pose"], original[k]["pose"][2])
         instances[k] = dict(
             asset_id=k, support="table", position_m=xyz[-1], quat_wxyz=quat[-1]
         )
@@ -239,6 +267,8 @@ def prepare(parent, p, req, path):
         assets[k] = dict(
             source="procedural", category=v["kind"], revision=1, geometry=v
         )
+    if var:
+        place(objects, physics, instances, cavities, xyz, relations)
     roles = {"purpose": "pick"}
     if not req.get("purpose"):
         target, dest = req["target"], req["container"]
@@ -286,6 +316,7 @@ def prepare(parent, p, req, path):
             packages={key: str(path)} if path else {},
             **({"fixture": req["fixture"]} if key == "fixture" else {}),
             panels=panels,
+            **({"variation":var} if var else {}),
             objects=objects,
             **({"lighting": req["lighting"]} if "lighting" in req else {}),
             **{

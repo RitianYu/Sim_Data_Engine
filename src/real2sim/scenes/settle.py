@@ -110,8 +110,11 @@ def evaluate(folder, bundle, *, hz=500):
             if bundle.body(name)["body"] != "dynamic":
                 continue
             parent = bundle.instances[name].get("support", "table")
+            stacked=bundle.instances[name].get("relation")=="stack"
             check(
-                parent == "table" or parent in cavities, "Undeclared support " + parent
+                parent == "table" or parent in cavities or
+                (stacked and bundle.body(parent)["body"]=="dynamic" and bundle.instances[parent].get("support")=="table"),
+                "Undeclared support " + parent,
             )
             pair = "|".join(sorted((name, parent)))
             allowed.add(pair)
@@ -134,6 +137,11 @@ def evaluate(folder, bundle, *, hz=500):
                 ).max()
                 * (2 * hz)
             )
+            if stacked:
+                base=names.index(parent)
+                delta=points-xyz[:,base]
+                check(np.min(delta[:,2])>0 and np.linalg.norm(delta[:,:2]-delta[0,:2],axis=1).max()<.008,
+                      "Unstable stack "+name)
             if parent in cavities:
                 from scipy.spatial.transform import Rotation
 

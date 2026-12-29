@@ -1,11 +1,11 @@
 """Trusted prefix builder. Give annotators only the returned messages in a fresh context."""
 
 from .io import read, turn
-from .protocol import messages, task_text
+from .protocol import messages, public_task, task_text
 from .session import observation
 
 
-def prefix(root, index):
+def prefix(root, index, *, task=None):
     cfg = read(root / "session.json")
     cursor = read(root / "cursor.json")
     if (
@@ -29,5 +29,5 @@ def prefix(root, index):
         past,
         hold_ticks=cfg["hold_ticks"],
         annotation=True,
-        instruction=task_text(cfg),
+        instruction=task_text(cfg) if task is None else public_task(cfg, task),
     )

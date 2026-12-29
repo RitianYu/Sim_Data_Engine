@@ -135,6 +135,19 @@ ANNOTATION = (
 )
 
 
+def public_task(cfg, instruction=None):
+    """Only permit the original task or its deterministic arm-neutral Pick wording."""
+    original = task_text(cfg)
+    if instruction is None or instruction == original:
+        return original
+    op = cfg.get("operation", {})
+    if op.get("kind") == "pick" and op.get("object_name") and "hold_seconds" in op:
+        public = {k: op[k] for k in ("target", "object_name", "kind", "hold_seconds")}
+        if task_text({"operation": public}) == instruction:
+            return instruction
+    raise ValueError("public instruction does not match the verified operation")
+
+
 def task_text(cfg):
     """Render public task semantics only. Neither region choices nor simulator poses pass through."""
     if "operation" not in cfg:

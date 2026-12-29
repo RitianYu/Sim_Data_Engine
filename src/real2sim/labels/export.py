@@ -59,6 +59,11 @@ def origin(out):
     rows = checked(out)
     root = Path(idx["source"]) / "run"
     cfg = read(root / "session.json")
+    if "instruction" in idx:
+        from real2sim.motion.protocol import public_task
+        cfg = dict(cfg, public_instruction=public_task(cfg, idx["instruction"]))
+    if "episode_id" in idx:
+        cfg = dict(cfg, bound_episode_id=idx["episode_id"])
     return root, cfg, rows, pairs
 
 
@@ -127,6 +132,10 @@ def check_dense(folder, root, n):
 
 def episode_key(root, cfg):
     """Disambiguate the same candidate number in different scene orders."""
+    if "bound_episode_id" in cfg:
+        key=cfg["bound_episode_id"]
+        check(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}",key), "invalid bound ID")
+        return key
     key = root.parent.name
     op = cfg.get("operation")
     if op:
@@ -158,7 +167,7 @@ def sample(source, style, mode, *, separate_styles):
     system = (
         SYSTEM.split("Before one final")[0].strip()
         + "\n## TASK\n\n"
-        + task_text(cfg)
+        + (cfg.get("public_instruction") or task_text(cfg))
         + f"\nAn entirely zero action holds position for at least {cfg.get('hold_ticks', 1) / 25:g} simulated seconds."
     )
     messages = [dict(role="system", content=system)]

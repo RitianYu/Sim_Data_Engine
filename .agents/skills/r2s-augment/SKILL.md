@@ -7,3 +7,5 @@ description: 为 Real2Sim 一个基准产生多个布局或多个工作面变体
 不要要求复用父级轨迹。需要轨迹时为每个合格布局独立规划。记录总尝试数、接受数和成本。
 
 新批量生产使用已通过 `agent verify RUN --baseline` 的基准。依照 docs/visual-brief.md 逐个复核变化区域，不能把父级照片感分数直接赋给变体。既有历史实验复现独立记录。
+
+对需要多维变化的 Pick fixture，先查 docs/variants.md，用 agent augment。先核对库内物体与真实支撑面，按需指定 --relations 和 --disks。保留原装本体、腕部挂接和相机内参，每个实例单独记录头部标定与刚性安装。用 agent occlusion 辅助区分物体和双臂遮挡。不要把承托关系、物体可见和静态可达混为一个通过率。统计首次通过、重试、设备问题、物理有效分母和最终签收数。未要求轨迹时止于 scene。

@@ -65,7 +65,7 @@ def resolve(source):
             "inspection_poses",
         }
         if mode == "create"
-        else {"base", "poses", "x5_finish"}
+        else {"base", "poses", "x5_finish", "variation", "resting_objects"}
     )
     check(not set(req) - allowed, "Unsupported fields: " + str(set(req) - allowed))
     check(
@@ -193,8 +193,23 @@ def resolve(source):
         if "objects" in req:
             for k, pose in req["poses"].items():
                 req["objects"][k]["pose"] = pose
+    if "resting_objects" in req:
+        rest = req["resting_objects"]
+        check(
+            isinstance(rest, list) and rest and all(isinstance(x, str) for x in rest)
+            and len(set(rest)) == len(rest) and set(rest) <= set(req.get("objects", {}))
+            and key == "fixture" and "variation" in req and req.get("purpose") == "pick"
+            and not req["variation"].get("relations"),
+            "Need unique, directly supported objects from an unchanged fixture",
+        )
     if req.get("purpose"):
         req["task"] = req["purpose"]
+    if "variation" in req:
+        from real2sim.scenes.variation import validate
+        check(key=="fixture" and req.get("purpose")=="pick" and "objects" in req,"Need pick fixture")
+        validate(req["variation"],req["objects"])
+        # Old reach-in poses describe a different robot installation and layout.
+        req.pop("inspection_poses",None)
     if "inspection_poses" in req:
         from real2sim.scenes.inspection import validate
 
@@ -215,7 +230,7 @@ def resolve(source):
             "Authored fixtures require a Pick world with its own panel geometry",
         )
         panels, frames = fixtures.describe(req["fixture"])
-        stand.design(h, panels, frames)
+        stand.design(h, panels, frames,req.get("variation",{}).get("mount"))
         for name, obj in req["objects"].items():
             if "panel" in obj:
                 objects.choose_panel(obj, objects.item(obj)[0], panels, name)
@@ -337,6 +352,10 @@ def build(source, p, gpu):
         write(p / "scene/settle/validation.json", row)
         write(p / "cost.json", dict(wall=time.monotonic() - start, **report["times"]))
         check(row["accepted"], "Scene failed static or visibility checks")
+        if "variation" in req:
+            from real2sim.scenes.variation import check_head
+
+            check_head(p)
         write(p / "checks.json", evidence(p))
         status(p, "review_required", pixels=row["pixels"], peak_mm=row["peak_mm"])
     except Exception as exc:
@@ -378,6 +397,10 @@ def review(p, decision, note, critique_file=None):
     )
     check(decision in ("accept", "reject"), "Invalid decision")
     row = confirm(p)
+    if decision == "accept" and "variation" in read(p / "request.json"):
+        from real2sim.scenes.variation import check_head
+
+        check_head(p)
     review_data = {"decision": decision, "note": note}
     if critique_file is not None:
         req = read(p / "request.json")

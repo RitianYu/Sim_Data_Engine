@@ -186,6 +186,9 @@ def compose(folder, meta, spec):
         p.GetAttribute("xformOp:translate").Set(Gf.Vec3d(*row["position_m"]))
         q = row["quat_wxyz"]
         p.GetAttribute("xformOp:orient").Set(Gf.Quatf(q[0], Gf.Vec3f(*q[1:])))
+    if "variation" in meta:
+        from variation_usd import apply
+        report["variation"]=apply(st,folder,meta)
     report["cameras"] = sum(p.IsA(G.Camera) for p in st.Traverse())
     report["boards"] = sum(
         p.GetName() == "table" and p.HasAPI(P.CollisionAPI) for p in st.Traverse()

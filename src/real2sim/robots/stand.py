@@ -7,7 +7,7 @@ from real2sim.schemas.scene import check, number
 NOMINAL = 0.729
 
 
-def design(height, panels, frames=()):
+def design(height, panels, frames=(), mount=None):
     check(
         number(height) and 0.62 <= height <= 0.90,
         "Stand plate must be 0.62–0.90 m above the floor",
@@ -38,6 +38,11 @@ def design(height, panels, frames=()):
             f["center"][1] - (f["size"][1] / 2 if f["kind"] == "box" else f["size"][0]),
         )
     gap = nearest - max(p["center"][1] + p["size"][1] / 2 for p in pieces)
+    if mount is not None:
+        from real2sim.scenes.variation import rigid
+        T=rigid(mount)
+        gap=nearest-max(T[1,:3]@p["center"] + T[1,3] + abs(T[1,:3])@p["size"]/2 for p in pieces)
+        gap=float(gap)
     check(gap >= 0.01, "Furniture intersects stand keep-out")
     return dict(
         model="dual_column_v1",

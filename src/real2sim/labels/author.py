@@ -167,7 +167,7 @@ def verify_inputs(out):
             read(out / "pairs" / f"{i:04}.json"), idx.get("policy", "online")
         )
         if idx["mode"] == "expert":
-            generated = intent_packet(root, i, None if notes is None else notes[i])
+            generated = intent_packet(root, i, None if notes is None else notes[i], task=idx.get("instruction"))
             if notes is not None:
                 comparisons.append(
                     json.loads(generated[-1]["content"][-1]["text"])["comparison"]

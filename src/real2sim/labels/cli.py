@@ -12,6 +12,11 @@ def register(sub):
         help="Create reviewed training labels from verified motion",
         description="Start with prepare. The recorded trajectory selects the workflow. See docs/labels.md.",
     ).add_subparsers(dest="label_op", required=True)
+    location = ops.add_parser(
+        "reserve", help="Reserve a new task-specific SFT directory under R2S_DATA"
+    )
+    location.add_argument("--task", required=True, help="Task directory, e.g. General_Pick")
+    location.add_argument("--name", help="Exact release name. Default is the next vN.")
     first = ops.add_parser(
         "prepare",
         help="Start expert prediction or collect original GPT decisions from a verified run",
@@ -81,6 +86,13 @@ def execute(a):
     import sys
 
     op = a.label_op
+    if op == "reserve":
+        import os
+
+        from .paths import reserve
+
+        print(reserve(Path(os.environ.get("R2S_DATA", "")), a.task, a.name))
+        return
     if op == "export":
         return export.build(
             a.output.resolve(),

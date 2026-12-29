@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=65"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "real2sim-client"
+version = "0.1.0"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+r2s-client = "real2sim_client.cli:entry"
+r2s-client-report = "real2sim_client.metrics:main"

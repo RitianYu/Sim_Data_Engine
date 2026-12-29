@@ -79,6 +79,16 @@ def swept_hand(point, axis, outward, obstacles):
 
 
 def screen(bundle, cal, names, raw, pixels, *, enclosed=False):
+    args = (bundle, cal, names, raw, pixels)
+    first = _screen(*args, enclosed=enclosed, fitted=False)
+    if first["eligible"]:
+        return first
+    # A sole is only a support proxy. Retry empty inventories using a continuous
+    # sidewall region with identical pixel, obstacle, jaw and IK checks.
+    return _screen(*args, enclosed=enclosed, fitted=True)
+
+
+def _screen(bundle, cal, names, raw, pixels, *, enclosed, fitted):
     reach = Reach(cal, raw["qpos"][-1])
     origin = {k: raw["xpos"][-1, i] for i, k in enumerate(names)}
     R = {k: rot(raw["xquat"][-1, i]) for i, k in enumerate(names)}
@@ -111,7 +121,8 @@ def screen(bundle, cal, names, raw, pixels, *, enclosed=False):
         errors = Counter()
         nearby = [(n, b) for n, b in obstacles if n != k]
         regions = []
-        for region in local_regions(profile, None):
+        selected = local_regions(profile, "taper-body") if fitted else []
+        for region in selected or local_regions(profile, None):
             if (
                 k in bundle.spec["cavities"]
                 and region["kind"] == "box"

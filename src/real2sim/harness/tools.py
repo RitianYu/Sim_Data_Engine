@@ -61,6 +61,8 @@ def catalog():
             "preflight": "agent doctor",
             "supports": "library supports",
             "produce": "library build-support",
+            "augment": "agent augment library:ID --count N --seed S --output NEW [--relations SCHEDULE] [--gpus N ...]",
+            "occlusion": "agent occlusion SIGNED_RUN ...",
             "assemble": "agent build REQUEST --output RUN --gpu N",
             "check": "agent verify RUN",
             "check_baseline": "agent verify RUN --baseline",
@@ -74,6 +76,11 @@ def catalog():
             "motion_probe": "motion run SCENE --output NEW_RUN --gpus PHYSICS RENDER --probe",
             "motion_plan": "motion run SCENE --planner {curobo,gpt} --output NEW_RUN --gpus PHYSICS RENDER",
             "motion_verify": "motion verify RUN --replay REPLAY",
+            "inference_prepare": "inference prepare NEW_QUEUE --manifest SOURCES.json",
+            "inference_plan": "inference plan QUEUE --parallel N",
+            "inference_status": "inference status QUEUE",
+            "inference_verify": "inference verify QUEUE",
+            "inference_teacher": "inference teacher --help",
             "labels_prepare": "labels prepare WORK --source MOTION_DIR",
             "labels_reconcile": "labels reconcile FINAL --predictions SEALED_PREDICTIONS",
             "labels_review": "labels review-inputs FINAL --output REVIEW_DIR",
@@ -106,6 +113,8 @@ def route(mode, through, planner=None):
         skills.append("verify")
     elif planner:
         raise ValueError("planner requires a motion endpoint")
+    if through == "dataset" or planner == "gpt":
+        skills.append("inference")
     if through == "dataset":
         skills.extend(["annotate", "dataset"])
     return [".agents/skills/r2s-" + k + "/SKILL.md" for k in skills]

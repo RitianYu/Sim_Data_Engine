@@ -30,9 +30,12 @@ def audit(p):
 
             panels, frames = describe(info["fixture"])
             check(panels == info["panels"], "Changed fixture")
-        rig = stand.design(info["rig"]["height_m"], info["panels"], frames)
+        rig = stand.design(info["rig"]["height_m"], info["panels"], frames,info.get("variation",{}).get("mount"))
         check(info["mount"] == "independent" and rig == info["rig"], "Changed stand")
         expected = stand.calibration(expected, rig)
+        if "variation" in info:
+            from .variation import calibration, verify as verify_variant
+            calibration(expected,info["variation"])
         evidence = read(p / "work/audit/complete.json")["stand"]
         check(
             evidence["colliders"] == len(rig["parts"])
@@ -89,6 +92,8 @@ def audit(p):
         )
         visible = bool(inventory["eligible"])
         extra = dict(pick=inventory)
+        if "variation" in info:
+            extra["variation"]=verify_variant(p,info,raw,names)
     else:
         required = info.get("required_pixels", review_layouts.REQUIRED)
         pixels = review_layouts.visibility(p, p, required)

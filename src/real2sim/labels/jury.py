@@ -25,7 +25,7 @@ def views(d):
     return images
 
 
-def prepare(folder, out):
+def prepare(folder, out, *, verify_only=False):
     """Separate state and observations from the command and the published text."""
     idx, pairs = frozen(folder)
     check(
@@ -34,7 +34,15 @@ def prepare(folder, out):
     )
     verify_inputs(folder)
     root = Path(idx["source"]) / "run"
-    out.mkdir(parents=True)
+    if not verify_only:
+        out.mkdir(parents=True)
+
+    def publish(path, data):
+        if verify_only:
+            check(read(path) == data, "review material changed")
+        else:
+            write(path, data, exclusive=True)
+
     initial = read(turn(root, 0) / "obs.json")["state"]
     previous = None
     last_images = []
@@ -46,7 +54,7 @@ def prepare(folder, out):
         images = next_images
         next_images = views(turn(root, i + 1))
         state = read(d / "obs.json")["state"]
-        write(
+        publish(
             out / f"observations/{i:04}.json",
             dict(
                 t=i,
@@ -57,15 +65,14 @@ def prepare(folder, out):
                 last_action=last_action,
                 last_images=last_images,
             ),
-            exclusive=True,
         )
         last_action = read(d / "decision.json")["action"]
         record = dict(
             t=i, command=last_action, compact=pair["compact"], detailed=pair["detailed"]
         )
-        write(out / f"labels/{i:04}.json", record, exclusive=True)
+        publish(out / f"labels/{i:04}.json", record)
         # This post-action material never goes to the annotator or the training loader.
-        write(
+        publish(
             out / f"feedback/{i:04}.json",
             dict(
                 t=i,
@@ -73,8 +80,7 @@ def prepare(folder, out):
                 after=read(turn(root, i + 1) / "obs.json")["state"],
                 images=next_images,
             ),
-            exclusive=True,
         )
         sequence.append(record)
         previous, last_images = state, images
-    write(out / "sequence.json", sequence, exclusive=True)
+    publish(out / "sequence.json", sequence)

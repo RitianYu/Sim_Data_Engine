@@ -65,13 +65,8 @@ if [[ $(basename "$script") == native_overlay.py ]]; then
     export LD_LIBRARY_PATH="${libs[0]}/bin:${libs[0]}/bin/deps:$isaac/kit:$isaac/kit/kernel/plugins:$LD_LIBRARY_PATH"
 fi
 export TERM=dumb GPU="$gpu" SLOT="$slot"
-export HOME="$slot/home" TMPDIR="$slot/tmp"
-export XDG_CACHE_HOME="$HOME/.cache" XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
-mkdir -p "$TMPDIR" "$HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$slot"/{kit,mesh}
-if [[ -n "${ARX_SHADER_CACHE:-}" ]]; then
-    mkdir -p "$slot/kit/cache"
-    tar -C "$(dirname "$ARX_SHADER_CACHE")" -cf - nv_shadercache | tar -C "$slot/kit/cache" -xf -
-fi
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/scratch.sh"
+prepare_isaac_worker
 log="$slot/log"
 cd "$slot"
 "$CONDA_PREFIX/bin/python" -u "$script" "$@" >"$log" 2>&1 &
@@ -83,6 +78,6 @@ while kill -0 "$pid" 2>/dev/null; do
 done
 rc=0
 wait "$pid" || rc=$?
+pid=
 if [[ "$rc" == 0 ]] && { [[ ! -s "$slot/complete.json" ]] || grep -qE "Samples per pixel clamped|Traceback \(most recent call last\)|\[Fatal\]" "$log"; }; then rc=1; fi
-echo "$rc" > exit
 exit "$rc"

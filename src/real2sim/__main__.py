@@ -5,12 +5,14 @@ import argparse
 from .commands import diagnose, library, recipe
 from .harness import cli as agent
 from .labels import cli as labels
+from .inference import cli as inference
 from .motion import cli as motion
 
 GROUPS = dict(
     agent=agent,
     motion=motion,
     labels=labels,
+    inference=inference,
     library=library,
     diagnose=diagnose,
     recipe=recipe,

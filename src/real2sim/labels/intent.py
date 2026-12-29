@@ -1,6 +1,7 @@
 """Freeze a prediction before revealing one current expert command."""
 
 import json
+import re
 from pathlib import Path
 
 from real2sim.motion.io import read, turn, write
@@ -85,8 +86,10 @@ def score(notes, command):
     )
 
 
-def intent_packet(root, i, notes=None):
-    messages = observation_packet(root, i, PREDICT if notes is None else RECONCILE)
+def intent_packet(root, i, notes=None, *, task=None):
+    messages = observation_packet(
+        root, i, PREDICT if notes is None else RECONCILE, task=task
+    )
     if notes is not None:
         validate(notes, "predict")
         cmd = quantities(read(turn(root, i) / "decision.json")["action"])
@@ -115,6 +118,9 @@ def predictions(idx):
         idx["policy"] == "reconcile"
         and prior.get("policy") == "predict"
         and prior["source"] == idx["source"]
+        and prior.get("instruction") == idx.get("instruction")
+        and prior.get("episode_id") == idx.get("episode_id")
+        and prior.get("numeric_review") == idx.get("numeric_review")
         and digest(read(ref / "seal.json")) == idx["prediction_seal"],
         "wrong prediction source",
     )
@@ -180,10 +186,16 @@ def reconcile(prior, out):
     """The sealed predictor determines the source. The caller cannot substitute a run."""
     idx, _ = frozen(prior)
     check(idx.get("policy") == "predict", "expected sealed independent predictions")
-    prepare_expert(Path(idx["source"]), out, prior)
+    prepare_expert(
+        Path(idx["source"]),
+        out,
+        prior,
+        task=idx.get("instruction"),
+        episode_id=idx.get("episode_id"),
+    )
 
 
-def prepare_expert(folder, out, prior=None):
+def prepare_expert(folder, out, prior=None, *, task=None, episode_id=None):
     folder = folder.resolve()
     root = folder / "run"
     replay = verify(root, folder / "replay")
@@ -192,6 +204,18 @@ def prepare_expert(folder, out, prior=None):
         "verified expert only",
     )
     idx = dict(source=str(folder), mode="expert", policy="predict", inputs=[])
+    if episode_id is not None:
+        check(
+            re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}", episode_id), "episode ID"
+        )
+        idx["episode_id"] = episode_id
+        idx["numeric_review"] = (
+            frozen(prior)[0]["numeric_review"]
+            if prior is not None
+            else "measured_pose_and_gap"
+        )
+    if task is not None:
+        idx["instruction"] = task
     if prior is not None:
         idx.update(
             policy="reconcile",
@@ -203,7 +227,7 @@ def prepare_expert(folder, out, prior=None):
     out.mkdir(parents=True)
     comparisons = []
     for i in range(replay["turns"]):
-        packet = intent_packet(root, i, None if rows is None else rows[i])
+        packet = intent_packet(root, i, None if rows is None else rows[i], task=task)
         write(out / f"packets/{i:04}.json", packet, exclusive=True)
         idx["inputs"].append(digest(packet))
         if rows is not None:
