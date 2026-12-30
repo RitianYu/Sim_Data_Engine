@@ -1,0 +1,18 @@
+{
+  "id": "shaker_demo",
+  "mode": "adapt",
+  "through": "scene",
+  "base": "accepted-counter",
+  "surface": "fixture",
+  "purpose": "pick",
+  "input_mode": "demonstration",
+  "demonstrator": "robot",
+  "videos": [
+    "head.mp4"
+  ],
+  "annotations": [
+    "motion.npz"
+  ],
+  "prompt": "保留咖啡台布局，登记左臂搬放肉桂瓶的 X5 仿真示范。只核对场景工单和证据。",
+  "evidence_notes": "同一仿真轨迹的头部视频和双臂测量。25 Hz，t 为相对首帧的秒数，eef_base 按左、右顺序记录 x5_base 系下的 TCP 位置（米）和 WXYZ 四元数，gripper_width 为米。"
+}

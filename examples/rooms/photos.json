@@ -1,0 +1,19 @@
+{
+  "id": "kitchen_video",
+  "artist": "room-author",
+  "prompt": "参考房间全景和桌面细节，复刻餐厨间。记录估计的尺寸，并在新视角检查背景。",
+  "photos": [
+    {
+      "file": "frames/wide.png",
+      "role": "context",
+      "source": "owner video, frame 0",
+      "license": "private evaluation"
+    },
+    {
+      "file": "frames/near.png",
+      "role": "detail",
+      "source": "owner video, frame 80",
+      "license": "private evaluation"
+    }
+  ]
+}
