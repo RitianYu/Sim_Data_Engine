@@ -1,5 +1,6 @@
 {
   "mode": "adapt",
+  "artist": "layout-author",
   "through": "scene",
   "id": "reading_corner",
   "base": "lounge_sunroom_001",

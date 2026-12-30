@@ -42,7 +42,11 @@ def report(capture, out, info, design, job):
     rows = []
     references = {f["key"]: (j, f) for j, f in enumerate(info["frames"])}
     geom = out / "geometry"
-    metrics = None if job["draft"] else engine.read(geom / "metrics.json")["frames"]
+    metrics = (
+        None
+        if job["draft"] or not capture
+        else engine.read(geom / "metrics.json")["frames"]
+    )
     for i, v in enumerate(job["frames"]):
         work = out / "work"
         photo = work / f"{i}.png"

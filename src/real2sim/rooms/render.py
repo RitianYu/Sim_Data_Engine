@@ -84,10 +84,15 @@ def render(capture, blend, design_path, out, gpu, draft, keys):
     design = engine.read(design_path)
     job = plan(info, design, draft, keys)
     out.mkdir(parents=True)
+    return execute(capture, blend, out, gpu, info, design, job)
+
+
+def execute(capture, blend, out, gpu, info, design, job):
+    draft = job["draft"]
     (out / "work").mkdir()
     engine.write(out / "design.json", design)
     engine.write(out / "plan.json", job)
-    if not draft:
+    if capture and not draft:
         verify_room(capture, blend, out / "geometry", seen_all=design["seen_all"])
     backend = engine.BASE / "backends/blender"
     engine.blender(

@@ -10,7 +10,9 @@ def register(sub):
     root = sub.add_parser("agent", help="Start here for new Real2Sim requests")
     cmd = root.add_subparsers(dest="operation", required=True)
     cmd.add_parser("tools")
-    aug = cmd.add_parser("augment", help="Sample Pick fixtures, optionally build on distinct GPUs")
+    aug = cmd.add_parser(
+        "augment", help="Sample Pick fixtures, optionally build on distinct GPUs"
+    )
     aug.add_argument("base")
     aug.add_argument("--count", type=int, required=True)
     aug.add_argument("--seed", type=int, required=True)
@@ -18,20 +20,51 @@ def register(sub):
     aug.add_argument("--relations", type=Path)
     aug.add_argument("--disks", type=Path)
     aug.add_argument("--gpus", nargs="+", type=int)
-    occ = cmd.add_parser("occlusion", help="Report inter-object occlusion in the settled head view")
+    occ = cmd.add_parser(
+        "occlusion", help="Report inter-object occlusion in the settled head view"
+    )
     occ.add_argument("runs", nargs="+", type=Path)
-    search = cmd.add_parser("asset-search", help="Search online models, PBR maps and verified inventory")
+    search = cmd.add_parser(
+        "asset-search", help="Search online models, PBR maps and verified inventory"
+    )
     search.add_argument("needs", type=Path)
     search.add_argument("--output", type=Path, required=True)
-    fetch = cmd.add_parser("asset-fetch", help="Acquire selected packages and seal a sourcing receipt")
+    fetch = cmd.add_parser(
+        "asset-fetch", help="Acquire selected packages and seal a sourcing receipt"
+    )
     fetch.add_argument("directory", type=Path)
     fetch.add_argument("--output", type=Path, required=True)
     fetch.add_argument("--resolution", choices=("1k", "2k", "4k"), default="2k")
-    register = cmd.add_parser("asset-register", help="Index packages from an accepted baseline for reuse")
-    register.add_argument("source", type=Path)
-    cmd.add_parser(
-        "brief", help="Print the reference-led scene author and critic prompts"
+    register = cmd.add_parser(
+        "asset-register", help="Index packages from an accepted baseline for reuse"
     )
+    register.add_argument("source", type=Path)
+    brief = cmd.add_parser(
+        "brief", help="Get authoring rules or prepare a reference-backed visual study"
+    )
+    brief.add_argument("--request", type=Path)
+    brief.add_argument("--catalog", type=Path)
+    brief.add_argument("--output", type=Path)
+    render = cmd.add_parser(
+        "render",
+        help="Render a versioned draft or frozen master for independent review",
+    )
+    render.add_argument("packet", type=Path)
+    render.add_argument("blend", type=Path)
+    render.add_argument("--author", type=Path, required=True)
+    render.add_argument("--design", type=Path)
+    render.add_argument("--output", type=Path, required=True)
+    render.add_argument("--gpu", type=int)
+    revision = render.add_mutually_exclusive_group(required=True)
+    revision.add_argument("--draft", action="store_true")
+    revision.add_argument("--previous", type=Path)
+    rigs = cmd.add_parser(
+        "rigs", help="Derive one or more measured X5 sites from a reviewed master"
+    )
+    rigs.add_argument("master", type=Path)
+    rigs.add_argument("sites", type=Path)
+    rigs.add_argument("--output", type=Path, required=True)
+    rigs.add_argument("--paper", type=Path)
     cmd.add_parser("doctor", help="Check local software and verified asset bindings")
     cmd.add_parser("scenes", help="List verified library scenes")
     form = cmd.add_parser(
@@ -39,7 +72,8 @@ def register(sub):
     )
     form.add_argument("source", type=Path)
     publish = cmd.add_parser(
-        "publish", help="Export a signed sunroom variant outside the managed Pick library"
+        "publish",
+        help="Export a signed sunroom variant outside the managed Pick library",
     )
     publish.add_argument("source", type=Path)
     publish.add_argument("--name", required=True)
@@ -56,6 +90,7 @@ def register(sub):
     report.add_argument("runs", type=Path, nargs="+")
     report.add_argument("--output", type=Path, required=True)
     route = cmd.add_parser("route")
+    route.add_argument("--reference", choices=["text", "photos", "posed"])
     route.add_argument("--planner", choices=["curobo", "gpt"])
     route.add_argument("mode", choices=["create", "adapt", "batch"])
     route.add_argument("through", choices=["visual", "scene", "trajectory", "dataset"])
@@ -86,7 +121,45 @@ def execute(a):
     if op == "brief":
         from .realism import brief
 
-        print(brief())
+        if a.request or a.output or a.catalog:
+            from . import study
+
+            if not a.request or not a.output:
+                raise ValueError("Supply --request and --output")
+            print(
+                study.prepare(
+                    a.request.resolve(),
+                    a.output.resolve(),
+                    a.catalog.resolve() if a.catalog else None,
+                )
+            )
+        else:
+            print(brief())
+        return
+    if op == "render":
+        from . import study
+
+        print(
+            study.build(
+                a.packet.resolve(),
+                a.blend.resolve(),
+                a.author.resolve(),
+                (a.design or a.packet / "design.json").resolve(),
+                a.output.resolve(),
+                a.gpu,
+                a.previous.resolve() if a.previous else None,
+                a.draft,
+            )
+        )
+        return
+    if op == "rigs":
+        from . import study
+
+        print(
+            study.derive(
+                a.master.resolve(), a.sites.resolve(), a.output.resolve(), a.paper
+            )
+        )
         return
     if op == "augment":
         from .augmentation import run
@@ -112,9 +185,9 @@ def execute(a):
 
         result = register(a.source.resolve(strict=True))
     elif op == "critique-form":
-        from .realism import form
+        from .visual import form
 
-        result = form(a.source)
+        result = form(a.source.resolve(strict=True))
     elif op == "publish":
         from . import library
 
@@ -130,14 +203,24 @@ def execute(a):
     elif op == "tools":
         result = tools.catalog()
     elif op == "route":
-        result = tools.route(a.mode, a.through, a.planner)
+        result = tools.route(a.mode, a.through, a.planner, a.reference)
     else:
         if op == "verify" and str(a.source).startswith("library:"):
             from .library import scene
+
             p = scene(str(a.source), Path.cwd())
         else:
             p = a.source.resolve(strict=True)
-        if op in ("plan", "build") and w.read(p).get("through") == "trajectory":
+        from . import visual
+
+        if op in ("review", "verify") and visual.master(p):
+            if op == "review":
+                result = visual.sign(p, a.decision, a.note, a.critique)
+            else:
+                if a.baseline:
+                    raise ValueError("A Cycles master cannot certify an X5 scene")
+                result = visual.verify(p)
+        elif op in ("plan", "build") and w.read(p).get("through") == "trajectory":
             from . import trajectory
 
             result = (

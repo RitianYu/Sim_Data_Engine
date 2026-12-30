@@ -1,0 +1,22 @@
+[
+  {
+    "role": "context",
+    "file": "photos/context.jpg",
+    "source": "owner",
+    "license": "private evaluation",
+    "tags": [
+      "书桌",
+      "窗边"
+    ]
+  },
+  {
+    "role": "detail",
+    "file": "photos/detail.jpg",
+    "source": "owner",
+    "license": "private evaluation",
+    "tags": [
+      "旧书",
+      "阅读灯"
+    ]
+  }
+]

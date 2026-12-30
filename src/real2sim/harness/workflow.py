@@ -16,7 +16,7 @@ from real2sim.scenes.checks import digest
 from real2sim.schemas.scene import check, identifier, vector
 from real2sim.tasks.lounge import supports
 
-from . import fixtures, library, objects, realism, tools
+from . import fixtures, library, objects, realism, study, tools, visual
 
 
 def reference():
@@ -50,6 +50,7 @@ def resolve(source):
         "demonstrator",
         "annotations",
         "evidence_notes",
+        "artist",
     }
     allowed = common | (
         {
@@ -60,12 +61,20 @@ def resolve(source):
             "task",
             "fixture",
             "visual_manifest",
+            "master",
             "lighting",
             "x5_finish",
             "inspection_poses",
         }
         if mode == "create"
-        else {"base", "poses", "x5_finish", "variation", "resting_objects"}
+        else {
+            "base",
+            "poses",
+            "x5_finish",
+            "variation",
+            "resting_objects",
+            "inspection_poses",
+        }
     )
     check(not set(req) - allowed, "Unsupported fields: " + str(set(req) - allowed))
     check(
@@ -74,6 +83,8 @@ def resolve(source):
         and req["prompt"].strip(),
         "Expected ID and original prompt",
     )
+    req["visual_standard"] = study.STANDARD
+    requested_poses = req.get("inspection_poses")
     intent = req.setdefault("input_mode", "prompt")
     check(intent in ("prompt", "demonstration"), "Unknown intent")
     req["motion_policy"] = "expert" if intent == "prompt" else "motion_guided"
@@ -147,9 +158,47 @@ def resolve(source):
             )
         if "lighting" in req:
             realism.lighting(req["lighting"])
+        if "master" in req:
+            check("visual_manifest" not in req, "Choose one visual lineage")
+            visual.bind(req, source.parent / req["master"])
+            folder = Path(req["world"]).parent
+            layout = read(folder / "layout.json")
+            check(
+                layout["source"] == str(Path(req["master"]) / "room.blend")
+                and layout["project"] == str(folder.parent),
+                "Assembly points to a different room",
+            )
+            check(
+                Path(req["world"]).read_text()
+                == "room_layout = "
+                + repr(layout)
+                + "\n"
+                + (BASE / "backends/blender/room_layer.py").read_text(),
+                "Regenerate master assembly with agent rigs",
+            )
+            for p in [
+                folder / "layout.json",
+                folder.parent / "stations.json",
+                *(folder.parent / "print" / (k + ".png") for k in req["objects"]),
+            ]:
+                req["evidence"][str(p)] = {
+                    "kind": "assembly",
+                    "sha256": factory.checksum(p),
+                }
+            req["reviewed_source"] = factory.checksum(Path(req["world"]))
+            req["evidence"][req["world"]] = {
+                "sha256": req["reviewed_source"],
+                "kind": "assembly",
+            }
+            req["skills"] = tools.route(
+                mode, req["through"], reference=req["reference_kind"]
+            )
+            skills = req["skills"]
         if "visual_manifest" in req:
             req["art"] = realism.collect(local(req["visual_manifest"]), req)
             req["reviewed_source"] = factory.checksum(Path(req["world"]))
+            if "artist" in req["art"]:
+                req["artist"] = req["art"]["artist"]
         for v in req["objects"].values():
             objects.item(v)
     else:
@@ -165,6 +214,17 @@ def resolve(source):
             req["base"] = str(old)
             req["parent_receipt"] = factory.checksum(old / "release.json")
             req["task"] = original["task"]
+            if "master" in original:
+                operator = req.get("artist")
+                visual.bind(req, original["master"])
+                if operator:
+                    req["artist"] = operator
+            if "artist" not in req:
+                inherited = original.get("artist") or original.get("art", {}).get(
+                    "artist"
+                )
+                if inherited:
+                    req["artist"] = inherited
             if original.get("purpose"):
                 req["purpose"] = original["purpose"]
             default_height = original["stand_height_m"]
@@ -196,9 +256,14 @@ def resolve(source):
     if "resting_objects" in req:
         rest = req["resting_objects"]
         check(
-            isinstance(rest, list) and rest and all(isinstance(x, str) for x in rest)
-            and len(set(rest)) == len(rest) and set(rest) <= set(req.get("objects", {}))
-            and key == "fixture" and "variation" in req and req.get("purpose") == "pick"
+            isinstance(rest, list)
+            and rest
+            and all(isinstance(x, str) for x in rest)
+            and len(set(rest)) == len(rest)
+            and set(rest) <= set(req.get("objects", {}))
+            and key == "fixture"
+            and "variation" in req
+            and req.get("purpose") == "pick"
             and not req["variation"].get("relations"),
             "Need unique, directly supported objects from an unchanged fixture",
         )
@@ -206,10 +271,17 @@ def resolve(source):
         req["task"] = req["purpose"]
     if "variation" in req:
         from real2sim.scenes.variation import validate
-        check(key=="fixture" and req.get("purpose")=="pick" and "objects" in req,"Need pick fixture")
-        validate(req["variation"],req["objects"])
+
+        check(
+            key == "fixture" and req.get("purpose") == "pick" and "objects" in req,
+            "Need pick fixture",
+        )
+        validate(req["variation"], req["objects"])
         # Old reach-in poses describe a different robot installation and layout.
-        req.pop("inspection_poses",None)
+        req.pop("inspection_poses", None)
+    if mode == "adapt" and requested_poses is not None:
+        check("world" in req, "Additional camera poses require an authored world")
+        req["inspection_poses"] = requested_poses
     if "inspection_poses" in req:
         from real2sim.scenes.inspection import validate
 
@@ -230,7 +302,7 @@ def resolve(source):
             "Authored fixtures require a Pick world with its own panel geometry",
         )
         panels, frames = fixtures.describe(req["fixture"])
-        stand.design(h, panels, frames,req.get("variation",{}).get("mount"))
+        stand.design(h, panels, frames, req.get("variation", {}).get("mount"))
         for name, obj in req["objects"].items():
             if "panel" in obj:
                 objects.choose_panel(obj, objects.item(obj)[0], panels, name)
@@ -371,6 +443,12 @@ def confirm(p, released=False):
     req = read(p / "request.json")
     for f, data in req["evidence"].items():
         check(factory.checksum(Path(f)) == data["sha256"], "Input evidence changed")
+    if "master" in req:
+        check(
+            factory.checksum(p / "world/author.py")
+            == req.get("reviewed_source", factory.checksum(p / "world/author.py")),
+            "Changed assembly",
+        )
     if "parent_receipt" in req:
         check(
             factory.checksum(Path(req["base"]) / "release.json")
@@ -402,26 +480,32 @@ def review(p, decision, note, critique_file=None):
 
         check_head(p)
     review_data = {"decision": decision, "note": note}
-    if critique_file is not None:
+    if decision == "accept":
         req = read(p / "request.json")
-        report = read(critique_file)
-        quality = realism.critique(p, report)
-        if "baseline" in report:
-            realism.baseline(p, report, quality["points"])
-        if "art" in req:
-            check(
-                report["reviewer"].strip() != req["art"]["artist"].strip(),
-                "Independent final reviewer required",
-            )
+        check(critique_file is not None, "Use --critique with independent VTT review")
         check(
-            decision == "reject" or not report["blockers"],
-            "Resolve blocking visual defects",
+            req.get("visual_standard") == study.STANDARD,
+            "Rebuild pending work under the current visual standard",
         )
-        review_data.update(critique=report, quality=quality)
-    elif decision == "accept" and "art" in read(p / "request.json"):
-        raise ValueError(
-            "Reference-led work requires --critique for all requested views"
+        check(
+            req["mode"] != "create" or "master" in req or "art" in req,
+            "New scenes need reference-backed authoring",
         )
+    if critique_file is not None:
+        report = read(critique_file)
+        if decision == "accept":
+            quality = visual.assess(p, report)
+            check(
+                quality["passed"],
+                "Resolve blocking visual defects: " + str(quality["issues"]),
+            )
+            if req["mode"] == "create":
+                check(
+                    visual.qualification(p, req, quality)["passed"],
+                    "Invalid base visual evidence",
+                )
+            review_data.update(quality=quality)
+        review_data.update(critique=report)
     write(p / "review.json", review_data)
     if decision == "reject":
         status(p, "rejected")
@@ -431,6 +515,7 @@ def review(p, decision, note, critique_file=None):
         p / "release.json",
         {
             "through": "scene",
+            "visual_standard": study.STANDARD,
             "files": digest(p, ["checks.json", "review.json"]),
             "peak_mm": row["peak_mm"],
         },
@@ -459,18 +544,38 @@ def verify(p, *, require_baseline=False):
     )
     row = confirm(p, True)
     check(doc["peak_mm"] == row["peak_mm"], "Inconsistent release")
-    visual = read(p / "review.json")
-    if "art" in read(p / "request.json") or "critique" in visual:
+    decision = read(p / "review.json")
+    req = read(p / "request.json")
+    if "visual_standard" in req or "visual_standard" in doc:
         check(
-            "critique" in visual
-            and not visual["critique"]["blockers"]
-            and visual["quality"] == realism.critique(p, visual["critique"]),
-            "Missing valid visual assessment",
+            req.get("visual_standard") == doc.get("visual_standard") == study.STANDARD,
+            "Visual standard changed",
         )
-    # Re-assess the signed evidence without rewriting historical scene receipts.
-    result = realism.baseline(
-        p, visual.get("critique", {}), visual.get("quality", {}).get("points", 0)
-    )
+        quality = visual.assess(p, decision["critique"])
+        check(
+            quality["passed"] and quality == decision["quality"],
+            "Invalid visual sign-off",
+        )
+        result = visual.qualification(p, req, quality)
+        if req["mode"] == "create":
+            check(result["passed"], "Invalid base visual evidence")
+    else:
+        # Historical signed results retain their original criteria. No new approvals here.
+        from . import historical
+
+        if "art" in read(p / "request.json") or "critique" in decision:
+            check(
+                "critique" in decision
+                and not decision["critique"]["blockers"]
+                and decision["quality"] == historical.critique(p, decision["critique"]),
+                "Missing valid visual assessment",
+            )
+        # Re-assess the signed evidence without rewriting historical scene receipts.
+        result = historical.baseline(
+            p,
+            decision.get("critique", {}),
+            decision.get("quality", {}).get("points", 0),
+        )
     check(
         not require_baseline or result["passed"],
         "Baseline review failed: " + ", ".join(result["reasons"]),
@@ -491,7 +596,7 @@ def verify(p, *, require_baseline=False):
         pixels=row["pixels"],
         peak_mm=row["peak_mm"],
         support=row["min_support"],
-        **({"visual": visual["quality"]} if "quality" in visual else {}),
+        **({"visual": decision["quality"]} if "quality" in decision else {}),
         **summary,
         mount=read(p / "support.json")["rig"]["height_m"],
     )

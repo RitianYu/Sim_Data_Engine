@@ -13,6 +13,7 @@
 - For task rollouts keep passive objects free, never weld payloads or move them by script. Document geometry and physical priors. Validate grasp, lift, transport, release and settling, and report limitations.
 
 ## Visual policy
+- Follow docs/visual-brief.md for every new scene. Actively source licensed context and detail photographs for text. Use calibrated RGB directly when provided. Author geometry independently and reuse licensed PBR materials. Have a separate reviewer inspect Cycles evidence and all native Isaac camera outputs for a scene. Reject any failed requirement. Keep physics and trajectory checks independent.
 - Use the SuperManip Base observation and action contract. Do not expose camera intrinsics, extrinsics, hand-eye transforms, depth data or query_depth to GPT during decisions or trajectory prediction. Keep calibration in the simulator and dataset records. See docs/protocol.md for the rollout and Think export. Keep privileged simulator state and any outputs derived from ground-truth depth outside the policy's tools, observations and history. Use a separate context for visual control when the authoring session has seen privileged geometry.
 
 ## Fixed-base bimanual episodes

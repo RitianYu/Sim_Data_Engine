@@ -5,6 +5,8 @@
 | 层 | 代码 | 接口与责任 |
 | --- | --- | --- |
 | 请求 | harness/cli.py、workflow.py、library.py | 检查输入证据、父级签收、资产版本和终点，拒绝未知字段 |
+| 参考与母场景 | harness/study.py、inputs、rooms | 从文本检索实拍或读标定输入，生成建模资料，冻结草稿与正式工程，派生工位 |
+| 视觉验收 | harness/visual.py、realism.py | 按产物生成必审视图和逐项证据，签收、拒收和重新验证。historical.py 只复验旧结果 |
 | 建模 | assets、backends/blender、harness/objects.py | 建立视觉源文件、标米制单位、物理代理及对象关系 |
 | 仿真 | backends/isaac、robots、scenes | 加载原生本体，建立独立支架与碰撞，静置、关节响应、三机观测及可达检查 |
 | 操作 | harness/trajectory.py、grasp、motion | 选择允许的规划器，按当前状态执行，保留命令、测量和反馈 |
