@@ -3,7 +3,7 @@ name: r2s-dataset
 description: 从通过 Real2Sim 轨迹验收的真实执行生成同步相机、动作和双臂测量标签并核验交付。
 ---
 
-仅 dataset 读取。按 docs/episode.md 校验轨迹、相机与时间映射，确认任务实现支持释放。使用同一回放状态生成头部、左右腕部 Path Tracing 图。逐帧验证关节、基座系双 EEF、夹爪、视角、动作与时间。记录真实样本数和缺失项。标签限可观察的阶段和意图。不要用 probe、设计视角或其他回放填补缺帧。
+仅 dataset 读取。按 docs/episode.md 校验轨迹、相机与时间映射，确认任务实现支持释放。按 docs/trajectory-rendering.md 复用专家已绑定的 25 Hz 三路 RGB。默认 Blender，可选 Isaac。独立专家重渲时在 prepare 传 --dense。在线策略保留其原始观测。逐帧验证关节、基座系双 EEF、夹爪、视角、动作与时间。记录真实样本数和缺失项。标签限可观察的阶段和意图。不要用 probe、设计视角或其他回放填补缺帧。
 
 正式训练集按 docs/labels.md 的“正式训练集命名”交付。新批次由协调者调用一次 `labels reserve --task 任务名`，有指定发布名时追加 `--name 发布名`，否则按任务自动递增版本。优先采用指定任务名，默认按语义选用 `General_Pick`、`General_Pick_And_Place` 等名称。同批追加 Think 或同轨对照时核对并沿用原版本，不能重复分配或覆盖文件。生产批次随机后缀只用于追溯。
 

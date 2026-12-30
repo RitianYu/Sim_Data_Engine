@@ -40,10 +40,12 @@
 |---|---|
 |visual|Blender 源文件、Cycles 预览、Isaac Sim 静态三机图与审图记录。无需启动 PhysX。|
 |scene|新建或改造走 agent build → review → verify。交付 ready.usdc、物理记录、三机图、支架参数和验收记录。|
-|trajectory|额外需要对应任务与本体的规划器、真实仿真反馈、成功判据和回放验证。|
+|trajectory|额外需要对应任务与本体的规划器、真实仿真反馈、成功判据和回放验证。原生专家工单还需复验三路 RGB。|
 |dataset|额外需要测量轨迹、同步三路图、数据契约和逐帧验证。|
 
 ### 场景验收后的执行
+
+- [三路轨迹渲染](docs/trajectory-rendering.md)默认使用 Blender，显式 `--renderer isaac` 可切换。检查同一条实测轨迹的头部和两腕画面，保留每个原始决策输入。Isaac 中的原装 X5 不变，Cycles 对无法直接复用的 USD 机器人着色器近似还原。报告相关外观差异。
 
 - 用户要求 API 标注或 GPT 闭环操作时，读 `.agents/skills/r2s-inference/SKILL.md`。模型只接收相应阶段的公开输入。禁止把客户端密钥、凭证或用户环境传给服务器。
 

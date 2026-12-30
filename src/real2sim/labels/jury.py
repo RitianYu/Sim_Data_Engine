@@ -47,12 +47,15 @@ def prepare(folder, out, *, verify_only=False):
     previous = None
     last_images = []
     last_action = None
-    next_images = views(turn(root, 0))
+    from .rendered import bound, decision_rgb
+
+    dense = bound(idx)
+    next_images = views(decision_rgb(root, 0, dense))
     sequence = []
     for i, pair in enumerate(pairs):
         d = turn(root, i)
         images = next_images
-        next_images = views(turn(root, i + 1))
+        next_images = views(decision_rgb(root, i + 1, dense))
         state = read(d / "obs.json")["state"]
         publish(
             out / f"observations/{i:04}.json",

@@ -57,7 +57,7 @@ if [[ $(basename "$script") == native_run.py ]]; then
         export PYTHONPATH="$PYTHONPATH:$DOJO:$DOJO/XPolicyLab:$LAB/third_party/curobo"
     fi
 fi
-if [[ $(basename "$script") == native_overlay.py ]]; then
+if [[ $(basename "$script") == native_overlay.py || $(basename "$script") == trajectory_rig.py ]]; then
     isaac="$CONDA_PREFIX/lib/python3.11/site-packages/isaacsim"
     libs=("$isaac"/extscache/omni.usd.libs-*)
     test -d "${libs[0]}/bin/usd"

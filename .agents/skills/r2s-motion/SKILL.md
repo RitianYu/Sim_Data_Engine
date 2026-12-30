@@ -13,6 +13,8 @@ trajectory、dataset 或明确的动作接口测试读取。独立支架 apple_t
 
 GPT 决策对齐 SuperManip Base，遵循 docs/protocol.md 的观测边界。禁用 query_depth，隔离相机内外参、手眼变换、深度及其衍生提示。后端继续保存并检查标定。Think 与动作同步记录，动作前同一次生成六项可见标注和一个动作，历史只放简短说明及动作。按 docs/protocol.md 分开复核视觉证据、动作一致性和预期反馈。禁止事后补写。若已有上下文包含场景精确几何，使用仅接收允许观测的独立策略上下文。验收时检查实际送模内容与工具记录。
 
+原生专家工单入口默认用 Blender 渲染最终轨迹，保留 Isaac 选项。低层 motion run 和 motion report 仍使用原始决策观测。见 docs/trajectory-rendering.md。
+
 按 docs/grasp.md 设置 operation.arm，left 或 right。另一侧保持，须核实所选臂的接触和停止后的稳定性。单臂 Pick 不向训练数据追加静置等待。按 docs/protocol.md 的来源规则处理真机示范、连续专家路径和 GPT 自主轨迹。GPT 每轮即一个 macro setpoint，禁止二次切分、合并或用实测差值代替动作。
 
 逐段检查接近、接触、抬升、移动、释放与稳定。禁止绑定载荷或脚本搬运。记录控制和实际反馈，验证基座、双臂 EEF、相机和接触。失败保留原证据，修改规划后重新仿真。

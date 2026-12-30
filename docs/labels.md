@@ -58,6 +58,8 @@ job=$(mktemp -d "$PWD/exp_output/labels-XXXXXX") || exit 1
 ./r2s.sh labels prepare "$job/source" --source "$src"
 ```
 
+新专家工单自动找到入选候选对应的 `ORDER/rgb/episode-NNNN`，将目录和帧清单摘要写入 `index.json`。单独重渲时将上述 prepare 命令加上 `--dense "$rgb/episode-0000"`，确保来源对应本候选。未接入自动成像的独立专家目录若要使用 Blender，先按[渲染指南](trajectory-rendering.md)生成该目录，再 prepare。未绑定时标注读取原始在线图，导出限 Isaac 模式。GPT 自主决策不能传 `--dense`。
+
 ### 返回 online
 
 令 `final="$job/source"`，执行下方封存与审阅步骤。短版保留动作前的 `decision_summary`，详版由当时的 `visual_evidence`、`uncertainty` 和 `intent` 原文组成。保持原始六项说明、动作和时序，不再切分、补写或根据结果改动。该目录不能接受外部回复。
@@ -114,10 +116,14 @@ final="$job/final"
 
 ## 补渲、导出与复验
 
-可以复用同一次执行已验收的 `dense` 目录。缺失时在空闲 GPU 上运行 `"$SIM_PY" -m real2sim.labels.dense "$src" "$job/dense" --gpus "$gpu"`，再将 `dense` 设置为新目录。
+绑定过的轨迹使用原清单指向的目录，禁止在封存后换图。未绑定的旧记录或在线决策可以使用同一次执行验收过的 Isaac 图，缺失时使用显式 Isaac 模式补渲。
 
 ```bash
-dense="$job/dense"
+dense=$("$SIM_PY" -c 'import json,sys;print(json.load(open(sys.argv[1])).get("dense",""))' "$final/index.json")
+if [[ -z "$dense" ]]; then
+  dense="$job/dense"
+  "$SIM_PY" -m real2sim.labels.dense "$src" "$dense" --gpus "$gpu" --renderer isaac
+fi
 ./r2s.sh labels export --episode "$final" "$dense" --profile paired --styles detailed \
   --output "$job/paired" --limit 16384 --image-width 288 \
   --python "$R2S_PROCESSOR_PY" \
@@ -125,6 +131,6 @@ dense="$job/dense"
 ./r2s.sh labels verify "$job/paired"
 ```
 
-所有决策图保留原始记录。按实测 250 Hz 记录每 10 个物理步取一次，原决策点与终态复用原始 RGB。其他帧由 Isaac Sim 5.1 的 Path Tracing 16 spp、6 次反弹补渲。检查各帧时钟、关节、双臂实测 EEF、夹爪、基座、三机矩阵、渲染设置与文件内容。终态和中间帧不制造额外决策。
+所有决策图保留原始记录。按实测 250 Hz 记录每 10 个物理步取一次，Blender 为每个采样点独立出图，预测、对照、评审和训练导出按同一实测步取决策图。Isaac 模式复用原决策点与终态图，中间帧由 Path Tracing 16 spp、6 次反弹补渲。检查各帧时钟、关节、双臂实测 EEF、夹爪、基座、三机矩阵、渲染设置与文件内容。终态和中间帧不制造额外决策。
 
 保持 SuperManip Base 消息格式，source 为 real2sim。状态在前，每个标签紧邻对应图片。每轮三个视角、一个原始动作、至多一份可见说明。离线输出全对话，推理保留策略单记在 turns.jsonl。只在助手目标位置计算损失。独立 Conda 进程使用 Qwen3.8-27B 本机原生处理器和模板，preserve_thinking=true，reasoning_effort=low，检查展开后的图像 token、先前说明与动作、跨第 8 轮生成前缀、标签掩码和字节对编码边界。以提示和响应分段编码，避免空说明处的连续换行跨过监督边界。回解必须逐段匹配。超出指定上限即拒绝，不截断。不导入外部仓库代码。已核对模板和实际处理器，尚未启动 SuperManip 训练或评估模型收益。

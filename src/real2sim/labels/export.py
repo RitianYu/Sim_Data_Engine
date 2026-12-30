@@ -23,7 +23,8 @@ from real2sim.motion.replay import verify
 from real2sim.motion.verify import check
 
 from .author import STYLES, frozen, index, verify_inputs
-from .dense import sha, trace
+from .dense import sha
+from .rendered import bound, check_export, decision_rgb
 from .review import checked, checked_episode
 
 PROFILES = {"think": ("think",), "fast": ("fast",), "paired": ("think", "fast")}
@@ -65,69 +66,6 @@ def origin(out):
     if "episode_id" in idx:
         cfg = dict(cfg, bound_episode_id=idx["episode_id"])
     return root, cfg, rows, pairs
-
-
-def check_dense(folder, root, n):
-    data = read(folder / "frames.json")
-    raw = trace(root, n)
-    with np.load(folder / "measured.npz") as archive:
-        check(
-            set(archive.files) == set(raw)
-            and all(np.array_equal(raw[k], archive[k]) for k in raw),
-            "measured trace",
-        )
-    cal = read(folder / "calibration.json")
-    check(
-        cal
-        == read(Path(read(root / "session.json")["scene"]) / "scene/calibration.json"),
-        "calibration",
-    )
-    originals = {
-        read(turn(root, i) / "obs.json")["step"]: turn(root, i) for i in range(n + 1)
-    }
-    check(
-        Path(data["source"]) / "run" == root
-        and data["physics_hz"] == 250
-        and data["rgb_hz"] == 25
-        and len(data["frames"]) * 10 == len(raw["t"]) + 9,
-        "dense mapping",
-    )
-    for i, item in enumerate(data["frames"]):
-        k = 10 * i
-        pos = 1500 + k
-        p = folder / "rgb" / f"{i:04}"
-        frame = read(p / "frame.json")
-        s = frame["settings"]
-        check(
-            frame["step"] == item["step"] == pos
-            and item["index"] == i
-            and s["/rtx/rendermode"] == "PathTracing"
-            and s["/rtx/pathtracing/spp"] == s["/rtx/pathtracing/totalSpp"] == 16
-            and s["/rtx/pathtracing/maxBounces"] == 6,
-            "frame timing",
-        )
-        check(
-            abs(
-                raw["T_world_base"][k] @ raw["T_base_camera"][k] @ cal["T_cv_gl"]
-                - frame["cameras"]
-            ).max()
-            < 1e-5,
-            "camera",
-        )
-        check(
-            item["origin"] == ("original" if pos in originals else "supplement"),
-            "frame source",
-        )
-        for c in CAMERAS:
-            f = "cam_" + c + ".png"
-            check(
-                sha(p / f) == item["images"][c]
-                and (
-                    pos not in originals or sha(originals[pos] / f) == item["images"][c]
-                ),
-                "stale RGB",
-            )
-    return len(data["frames"])
 
 
 def episode_key(root, cfg):
@@ -276,10 +214,12 @@ def stage(sources, base, style, profile, create, width=640):
         source = origin(out)
         root, cfg, rows, _ = source
         key = episode_key(root, cfg)
+        dense = bound(index(out))
         for i in range(len(rows)):
+            rgb = decision_rgb(root, i, dense)
             for cam in CAMERAS:
                 path = base / "images" / key / f"{i:04}_{cam}.jpg"
-                image = training_image(turn(root, i) / f"cam_{cam}.png", width)
+                image = training_image(rgb / f"cam_{cam}.png", width)
                 if create:
                     path.parent.mkdir(exist_ok=True, parents=True)
                     with path.open("xb") as fh:
@@ -342,9 +282,9 @@ def build(out, inputs, profile, style, python, checkpoint, limit, width=640):
     sources = []
     for labels, dense in inputs:
         verify_inputs(labels)
-        root, cfg, rows, _ = origin(labels)
+        root, _, rows, _ = origin(labels)
         check(verify(root, root.parent / "replay")["task_verified"], "task")
-        count = check_dense(dense, root, len(rows))
+        count = check_export(index(labels), dense, root, len(rows))
         sources.append(
             dict(
                 labels=str(labels),
@@ -441,7 +381,7 @@ def audit(out):
         n = verify(root, root.parent / "replay")
         check(
             n["task_verified"]
-            and check_dense(Path(source["dense"]), root, n["turns"])
+            and check_export(index(folder), Path(source["dense"]), root, n["turns"])
             == source["frames"],
             "trajectory",
         )

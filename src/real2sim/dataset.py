@@ -194,10 +194,16 @@ def images(folder, a):
 
 
 def preview(folder, a, create):
-    movies = folder / "videos"
+    def images(cam, index):
+        return folder / "rgb" / cam / f"{index}.png"
+
+    preview_streams(folder / "videos", len(a["t"]), images, create)
+
+
+def preview_streams(movies, n, images, create):
+    """Encode and validate synchronized X5 videos for either PNG layout."""
     if create:
         movies.mkdir(exist_ok=True)
-    n = len(a["t"])
     for label in (*CAMERAS, "three_views"):
         cameras = CAMERAS if label == "three_views" else [label]
         out = movies / (label + ".mp4")
@@ -220,7 +226,7 @@ def preview(folder, a, create):
                     "-threads",
                     "3",
                     "-i",
-                    str(folder / "rgb" / cam / "%04d.png"),
+                    str(images(cam, "%04d")),
                 ]
             if len(cameras) > 1:
                 args += ["-filter_complex", "[0:v][1:v][2:v]hstack=inputs=3"]
@@ -256,7 +262,7 @@ def preview(folder, a, create):
             if i in {0, n // 4, 2 * n // 4, 3 * n // 4, n - 1}:
                 data = np.frombuffer(frame, np.uint8).reshape(HEIGHT, -1, 3)
                 for j, cam in enumerate(cameras):
-                    with Image.open(folder / path(cam, i)) as im:
+                    with Image.open(images(cam, f"{i:04d}")) as im:
                         err = np.abs(
                             data[:, WIDTH * j : WIDTH * (j + 1)]
                             - np.asarray(im, dtype=float)
@@ -279,7 +285,7 @@ def validate(folder, create=False):
             and read(folder / "scene_spec.json")["version"] == 1,
             "Bad historical episode",
         )
-    cfg, a, report = states(folder)
+    _, a, _ = states(folder)
     for file in ["scene/visual.usdc", "scene/scene.blend", "physics/physics.usdc"]:
         require((folder / file).stat().st_size > 0, f"Missing {file}")
     error = images(folder, a)

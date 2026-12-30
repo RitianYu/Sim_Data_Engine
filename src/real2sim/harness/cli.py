@@ -89,6 +89,22 @@ def register(sub):
     )
     report.add_argument("runs", type=Path, nargs="+")
     report.add_argument("--output", type=Path, required=True)
+    from real2sim.labels.dense import RENDERERS
+
+    film = cmd.add_parser(
+        "render-trajectory",
+        help="Render the selected verified trajectories into a fresh directory",
+    )
+    film.add_argument("source", type=Path)
+    film.add_argument("--output", type=Path, required=True)
+    film.add_argument("--gpus", type=int, nargs="+", required=True)
+    film.add_argument("--renderer", choices=RENDERERS, default="blender")
+    videos = cmd.add_parser(
+        "trajectory-videos",
+        help="Export verified RGB episodes to three MP4s and a synchronized preview",
+    )
+    videos.add_argument("source", type=Path)
+    videos.add_argument("--output", type=Path, required=True)
     route = cmd.add_parser("route")
     route.add_argument("--reference", choices=["text", "photos", "posed"])
     route.add_argument("--planner", choices=["curobo", "gpt"])
@@ -99,6 +115,11 @@ def register(sub):
         p.add_argument("source", type=Path)
         if op == "build":
             p.add_argument("--output", type=Path, required=True)
+            p.add_argument(
+                "--renderer",
+                choices=RENDERERS,
+                help="Final trajectory RGB only (default: blender)",
+            )
             group = p.add_mutually_exclusive_group()
             group.add_argument("--gpu", type=int)
             group.add_argument("--gpus", type=int, nargs="+")
@@ -200,6 +221,16 @@ def execute(a):
         from .report import export
 
         result = export(a.runs, a.output, a.previous)
+    elif op == "trajectory-videos":
+        from . import film
+
+        result = film.videos(a.source.resolve(strict=True), a.output.resolve())
+    elif op == "render-trajectory":
+        from . import film
+
+        result = film.render(
+            a.source.resolve(strict=True), a.output.resolve(), a.gpus, a.renderer
+        )
     elif op == "tools":
         result = tools.catalog()
     elif op == "route":
@@ -223,21 +254,34 @@ def execute(a):
         elif op in ("plan", "build") and w.read(p).get("through") == "trajectory":
             from . import trajectory
 
-            result = (
-                trajectory.resolve(p)
-                if op == "plan"
-                else trajectory.build(p, a.output.resolve(), a.gpus)
-            )
+            if op == "plan":
+                result = trajectory.resolve(p)
+            else:
+                result = trajectory.build(
+                    p, a.output.resolve(), a.gpus, renderer=a.renderer or "blender"
+                )
         elif op == "plan":
             result = w.resolve(p)
         elif op == "build":
-            if a.gpus:
-                raise ValueError("scene build requires --gpu")
+            if a.gpus or a.renderer:
+                raise ValueError(
+                    "scene build requires --gpu and no trajectory renderer"
+                )
             result = w.build(p, a.output.resolve(), 1 if a.gpu is None else a.gpu)
         elif op == "review":
             result = w.review(p, a.decision, a.note, a.critique)
         elif op == "verify":
-            if (p / "trajectory.json").exists():
+            if (
+                (p / "render.json").exists()
+                and (p / "status.json").exists()
+                and w.read(p / "status.json").get("stage") == "rendered"
+            ):
+                if a.baseline:
+                    raise ValueError("--baseline requires a scene directory")
+                from . import film
+
+                result = film.verify(p)
+            elif (p / "trajectory.json").exists():
                 if a.baseline:
                     raise ValueError("--baseline requires a scene directory")
                 from . import trajectory
@@ -251,5 +295,8 @@ def execute(a):
                     "Expected an agent run containing status.json. List reusable scenes with agent scenes."
                 )
             result = w.read(p / "status.json")
+            if result["stage"] == "trajectory" and result.get("renderer"):
+                rgb = p / "rgb/status.json"
+                result["rgb"] = w.read(rgb) if rgb.is_file() else {"stage": "missing"}
     if result is not None:
         print(json.dumps(result, ensure_ascii=False, indent=2))

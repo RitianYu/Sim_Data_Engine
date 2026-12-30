@@ -27,8 +27,11 @@ flowchart LR
   D --> E
   E --> F[cuRobo 专家或独立 GPT]
   F --> G[PhysX 执行与独立重放]
-  G --> H[同步三路 PT 与标注审阅]
-  H --> I[SuperManip 格式检查与发布]
+  G --> H[专家轨迹三路渲染，默认 Blender]
+  G --> K[在线策略保留实际决策图]
+  H --> L[按需标注与审阅]
+  K --> L
+  L --> I[SuperManip 格式检查与发布]
 ```
 
 ## Using Real2Sim with Codex
@@ -198,6 +201,8 @@ awk -F '\t' 'NR==1 || ($1=="S011" && $6=="pick_verified")' "$R2S_LIBRARY/collect
 ```
 
 ### 生成轨迹
+
+原生 X5 专家工单默认先在 Isaac Sim 完成物理执行与独立回放，再由 Blender Cycles 生成头部、左腕、右腕同步 RGB。用 `--renderer isaac` 可选 Isaac Sim Path Tracing。查看[三路轨迹渲染与视频导出](docs/trajectory-rendering.md)，包括如何复用同一次执行、核对 RGB 和单独导出 MP4。
 
 **用 cuRobo 在同一初态生成不同抓法和路径**
 

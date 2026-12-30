@@ -1,4 +1,4 @@
-"""Build 25 Hz PT observations from the actual 250 Hz traces, never a new rollout."""
+"""Build 25 Hz RGB observations from the actual 250 Hz traces, never a new rollout."""
 
 import argparse
 import hashlib
@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from real2sim import cycles
 from real2sim.motion.io import read, save_arrays, turn, write
 from real2sim.motion.protocol import CAMERAS
 from real2sim.motion.replay import verify
@@ -98,19 +99,7 @@ def reusable(d, scene, items):
     return [(k, turn(d, j)) for j, (k, _) in enumerate(items)]
 
 
-def collect(source, out, gpus, reuse=None):
-    start = time.monotonic()
-    root = source / "run"
-    report = verify(root, source / "replay")
-    check(report["task_verified"], "requires verified trajectory")
-    cfg = read(root / "session.json")
-    scene = Path(cfg["scene"])
-    cal = read(scene / "scene/calibration.json")
-    n = report["turns"]
-    out.mkdir(parents=True)
-    raw = trace(root, n)
-    save_arrays(out / "measured.npz", **raw)
-    write(out / "calibration.json", cal)
+def isaac_points(root, n, raw, out, scene, gpus, reuse):
     points = {
         read(turn(root, i) / "obs.json")["step"] - 1500: turn(root, i)
         for i in range(n + 1)
@@ -132,41 +121,177 @@ def collect(source, out, gpus, reuse=None):
             else:
                 futures.append(pool.submit(render, job))
         extra = dict(pair for fut in futures for pair in fut.result())
+
+    return points, extra
+
+
+RENDERERS = ("blender", "isaac")
+
+
+def collect(source, out, gpus, reuse=None, *, renderer="blender"):
+    """Render all states offline, or reuse the exact live PT frames and fill gaps."""
+    start = time.monotonic()
+    check(renderer in RENDERERS, "unknown renderer")
+    check(
+        gpus and min(gpus) >= 0 and len(set(gpus)) == len(gpus),
+        "distinct valid GPUs required",
+    )
+    check(reuse is None or renderer == "isaac", "only Isaac supports PT shard reuse")
+    source = source.resolve(strict=True)
+    root = source / "run"
+    report = verify(root, source / "replay")
+    check(report["task_verified"], "requires verified trajectory")
+    cfg = read(root / "session.json")
+    scene = Path(cfg["scene"])
+    cal = read(scene / "scene/calibration.json")
+    n = report["turns"]
+    out.mkdir(parents=True)
+    raw = trace(root, n)
+    save_arrays(out / "measured.npz", **raw)
+    write(out / "calibration.json", cal)
+    if renderer == "blender":
+        plan = cycles.render(out, scene, raw, cal, gpus)
+    else:
+        points, extra = isaac_points(root, n, raw, out, scene, gpus, reuse)
     rows = []
     for k in range(0, len(raw["t"]), 10):
-        p = points.get(k, extra.get(k))
-        frame = measure_frame(raw, k, cal, p)
         dst = out / "rgb" / f"{k // 10:04d}"
-        dst.mkdir(parents=True)
-        images = {}
-        for name in CAMERAS:
-            src = p / ("cam_" + name + ".png")
-            with Image.open(src) as img:
-                check(img.size == (640, 480) and img.mode == "RGB", "RGB")
-                img.verify()
-            path = dst / src.name
-            shutil.copyfile(src, path)
-            images[name] = sha(path)
-        write(dst / "frame.json", frame)
+        if renderer == "isaac":
+            p = points.get(k, extra.get(k))
+            frame = measure_frame(raw, k, cal, p)
+            dst.mkdir(parents=True)
+            for name in CAMERAS:
+                shutil.copyfile(p / f"cam_{name}.png", dst / f"cam_{name}.png")
+            write(dst / "frame.json", frame)
+            origin = "original" if k in points else "supplement"
+        else:
+            origin = "measured"
+        images = {c: sha(dst / f"cam_{c}.png") for c in CAMERAS}
         rows.append(
             dict(
-                step=k + 1500,
+                step=1500 + k,
                 index=k // 10,
-                origin="original" if k in points else "supplement",
+                origin=origin,
                 images=images,
+                metadata=sha(dst / "frame.json"),
             )
         )
-    write(
-        out / "frames.json",
-        dict(
-            source=str(source),
-            frames=rows,
-            physics_hz=250,
-            rgb_hz=25,
-            seconds=time.monotonic() - start,
-        ),
+    record = dict(
+        source=str(source),
+        renderer=renderer,
+        frames=rows,
+        physics_hz=250,
+        rgb_hz=25,
+        seconds=time.monotonic() - start,
     )
-    print("VERIFIED", out, len(rows), len(extra), flush=True)
+    if renderer == "blender":
+        record["plan"] = plan
+    write(out / "frames.json", record)
+    count = check_dense(out, root, n)
+    print("VERIFIED", out, renderer, count, flush=True)
+    return dict(
+        source=str(source),
+        renderer=renderer,
+        frames=count,
+        manifest=sha(out / "frames.json"),
+    )
+
+
+def check_dense(folder, root, n):
+    data = read(folder / "frames.json")
+    # Older native PT manifests predate the renderer field.
+    backend = data.get("renderer", "isaac")
+    check(backend in RENDERERS, "unknown renderer")
+    if backend == "blender":
+        scene = Path(read(root / "session.json")["scene"])
+        check(data["plan"] == cycles.scene_plan(scene), "wrong Blender scene")
+    raw = trace(root, n)
+    with np.load(folder / "measured.npz") as archive:
+        check(
+            set(archive.files) == set(raw)
+            and all(np.array_equal(raw[k], archive[k]) for k in raw),
+            "measured trace",
+        )
+    cal = read(folder / "calibration.json")
+    check(
+        cal
+        == read(Path(read(root / "session.json")["scene"]) / "scene/calibration.json"),
+        "calibration",
+    )
+    originals = {
+        read(turn(root, i) / "obs.json")["step"]: turn(root, i) for i in range(n + 1)
+    }
+    check(
+        Path(data["source"]) / "run" == root
+        and data["physics_hz"] == 250
+        and data["rgb_hz"] == 25
+        and len(data["frames"]) * 10 == len(raw["t"]) + 9,
+        "dense mapping",
+    )
+    check(
+        {p.name for p in (folder / "rgb").iterdir()}
+        == {f"{i:04d}" for i in range(len(data["frames"]))},
+        "RGB index coverage",
+    )
+    for i, item in enumerate(data["frames"]):
+        k = 10 * i
+        pos = 1500 + k
+        p = folder / "rgb" / f"{i:04}"
+        frame = read(p / "frame.json")
+        check(
+            frame["step"] == item["step"] == pos and item["index"] == i, "frame timing"
+        )
+        if "renderer" in data:
+            check(item["metadata"] == sha(p / "frame.json"), "changed frame metadata")
+        if backend == "blender":
+            cycles.validate_frame(frame)
+            expected = "measured"
+        else:
+            s = frame["settings"]
+            check(
+                s["/rtx/rendermode"] == "PathTracing"
+                and s["/rtx/pathtracing/spp"] == s["/rtx/pathtracing/totalSpp"] == 16
+                and s["/rtx/pathtracing/maxBounces"] == 6
+                and s["/rtx/pathtracing/clampSpp"] == 0,
+                "PT settings",
+            )
+            expected = "original" if pos in originals else "supplement"
+        check(np.asarray(frame["cameras"]).shape == (3, 4, 4), "camera count")
+        check(
+            abs(
+                raw["T_world_base"][k] @ raw["T_base_camera"][k] @ cal["T_cv_gl"]
+                - frame["cameras"]
+            ).max()
+            < 1e-5,
+            "camera",
+        )
+        check(
+            item["origin"] == expected
+            and set(item["images"]) == set(CAMERAS)
+            and {x.name for x in p.glob("*.png")}
+            == {"cam_" + c + ".png" for c in CAMERAS},
+            "frame source",
+        )
+        for c in CAMERAS:
+            f = "cam_" + c + ".png"
+            with Image.open(p / f) as img:
+                check(
+                    img.size == (640, 480)
+                    and img.mode == "RGB"
+                    and img.format == "PNG",
+                    "RGB",
+                )
+                img.verify()
+            check(
+                sha(p / f) == item["images"][c]
+                and (
+                    backend == "blender"
+                    or pos not in originals
+                    or sha(originals[pos] / f) == item["images"][c]
+                ),
+                "stale RGB",
+            )
+    return len(data["frames"])
 
 
 if __name__ == "__main__":
@@ -175,7 +300,14 @@ if __name__ == "__main__":
     p.add_argument("out", type=Path)
     p.add_argument("--gpus", nargs="+", type=int, required=True)
     p.add_argument("--reuse", type=Path)
+    p.add_argument("--renderer", choices=RENDERERS, default="blender")
     args = p.parse_args()
     if min(args.gpus) < 0 or len(set(args.gpus)) != len(args.gpus):
         p.error("distinct valid GPUs required")
-    collect(args.source.resolve(), args.out.resolve(), args.gpus, args.reuse)
+    collect(
+        args.source.resolve(),
+        args.out.resolve(),
+        args.gpus,
+        args.reuse,
+        renderer=args.renderer,
+    )

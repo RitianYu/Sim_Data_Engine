@@ -53,6 +53,8 @@ Isaac 运行器每 4 秒独立记录进程、日志大小与 GPU。启动后确�
 
 ## 继续操作
 
+[轨迹成像](trajectory-rendering.md)在原有物理和独立重放验收后运行。专家工单默认 Blender，`--renderer isaac` 切换最终成像。用 `agent render-trajectory` 复用已选轨迹，`agent trajectory-videos` 导出视频。这两个命令均写新目录，保留原工单。在线策略和场景检查继续使用 Isaac Sim。
+
 复验成功后将场景目录填入轨迹工单的 `scene` 字段。对本次签收的场景做规划时务必使用本次输出的绝对路径。`library:ID` 始终引用[正式库](library.md)中的原基准。已签收的父场景可以跨工作区使用，依赖文件必须可读。
 
 - [cuRobo 工单](grasp.md)使用 `agent plan/build/verify`。GPU 成对分配，先物理后渲染。预检只说明候选可尝试。

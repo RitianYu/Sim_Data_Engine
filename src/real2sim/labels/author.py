@@ -64,7 +64,7 @@ def validate_fields(pair, fields):
         isinstance(pair, dict) and set(pair) == set(fields),
         "annotation fields",
     )
-    for k, v in pair.items():
+    for v in pair.values():
         check(
             type(v) is str and v == v.strip() and 4 <= len(v) <= 1500, "annotation text"
         )
@@ -72,7 +72,7 @@ def validate_fields(pair, fields):
             not re.search(
                 r"query_depth|T_(?:base|world|link6)_|\b(?:GT|intrinsics?|extrinsics?|reward|ground.truth|object_pose|depth.map|curobo|physx)\b|内参|外参|真值|深度图|/home/|[{}]|<\||</?think>|\x60\x60\x60",
                 v,
-                re.I,
+                re.IGNORECASE,
             ),
             "untrusted annotation",
         )
@@ -99,7 +99,7 @@ def online(root, i):
     )
 
 
-def prepare(folder, out):
+def prepare(folder, out, *, dense=None):
     """Select the only valid annotation workflow from the recorded decision source."""
     folder = folder.resolve()
     root = folder / "run"
@@ -107,8 +107,9 @@ def prepare(folder, out):
     if mode == "expert":
         from .intent import prepare_expert
 
-        prepare_expert(folder, out)
+        prepare_expert(folder, out, dense=dense)
         return "predict"
+    check(dense is None, "online labels must retain the original policy inputs")
     check(
         mode == "teacher", "only verified expert or online trajectories can be labeled"
     )
@@ -156,6 +157,12 @@ def verify_inputs(out):
         and len(idx["inputs"]) == read(root / "cursor.json")["turn"],
         "wrong mode or partial episode",
     )
+    from .dense import check_dense
+    from .rendered import bound
+
+    dense = bound(idx)
+    if dense is not None:
+        check_dense(dense, root, len(idx["inputs"]))
     comparisons = []
     if idx["mode"] == "expert":
         from .intent import intent_packet, predictions
@@ -167,7 +174,13 @@ def verify_inputs(out):
             read(out / "pairs" / f"{i:04}.json"), idx.get("policy", "online")
         )
         if idx["mode"] == "expert":
-            generated = intent_packet(root, i, None if notes is None else notes[i], task=idx.get("instruction"))
+            generated = intent_packet(
+                root,
+                i,
+                None if notes is None else notes[i],
+                task=idx.get("instruction"),
+                dense=dense,
+            )
             if notes is not None:
                 comparisons.append(
                     json.loads(generated[-1]["content"][-1]["text"])["comparison"]
