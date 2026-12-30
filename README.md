@@ -1,10 +1,10 @@
 # Real2Sim
 
 **Active development · 0.1.0 release candidate**　[安装](docs/installation.md) · [能力与计划](ROADMAP.md) · [第三方资源](THIRD_PARTY.md)
-[冻结场景的同机位视觉升级与对照](docs/photo.md)
+[冻结场景的同机位视觉升级与对照](docs/photo.md) · [真实三维数据集与多视角 RGB 输入](docs/arkitscenes.md)
 
 
-从文字、图像、视频或带标注的示范出发，构建可复验的机器人场景、实测轨迹与训练数据。Agent 理解需求、制作资产和审阅画面，工具负责执行、校验和留档。工作目录与数据保留在执行主机。
+从文字、图像、视频、带内参与位姿的实拍或带标注的示范出发，构建可复验的机器人场景、实测轨迹与训练数据。Agent 理解需求、制作资产和审阅画面，工具负责执行、校验和留档。工作目录与数据保留在执行主机。
 
 第一次使用？从 [Using Real2Sim with Codex](#using-real2sim-with-codex) 复制一条指令开始。项目提供代码和工单示例。执行仿真需要自行配置兼容的 Isaac Sim 环境及已签收的 X5 资产，示例库与模型权重不随代码分发。
 
@@ -122,6 +122,8 @@ flowchart LR
 使用默认 X5 和独立支架，检查静置稳定性、可达性和三路视野。
 只做到 scene，交付验收过的 USD 场景目录、三路图片和检查结果。
 ```
+
+**使用真实三维重建数据集**时，可以直接交给 Agent 多张 RGB、逐帧内参和位姿。深度可选。用 `./r2s.sh scan ingest views.json exp_output/capture` 导入[统一清单](examples/rooms/views.json)。ARKitScenes 另有原生入口。参阅[制作流程](docs/arkitscenes.md)，用独立 Blender 脚本逐房制作，获取同机位对照网页、几何检查和两个 X5 派生工位。
 
 **使用带动作标注的示范**时，请说明是人类还是真机、视频和标注在哪里，以及是否要参考动作。通用示范重定向仍需匹配的任务适配器，详见[输入边界](docs/inputs.md)。
 

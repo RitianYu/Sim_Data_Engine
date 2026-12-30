@@ -2,22 +2,23 @@
 
 import argparse
 
-from .commands import diagnose, library, recipe, photo
+from .commands import diagnose, library, photo, recipe, scan
 from .harness import cli as agent
-from .labels import cli as labels
 from .inference import cli as inference
+from .labels import cli as labels
 from .motion import cli as motion
 
-GROUPS = dict(
-    agent=agent,
-    motion=motion,
-    labels=labels,
-    inference=inference,
-    library=library,
-    diagnose=diagnose,
-    recipe=recipe,
-    photo=photo,
-)
+GROUPS = {
+    "agent": agent,
+    "motion": motion,
+    "labels": labels,
+    "inference": inference,
+    "library": library,
+    "diagnose": diagnose,
+    "recipe": recipe,
+    "photo": photo,
+    "scan": scan,
+}
 
 
 def parser():
