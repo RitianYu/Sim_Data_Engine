@@ -30,10 +30,19 @@ ul{margin:9px 0;padding-left:20px}.stats{display:grid;grid-template-columns:repe
 #legend{margin:13px 0 0;font-size:13px;color:#42544e}#legend i{display:inline-block;vertical-align:middle;width:10px;height:10px;border-radius:50%;margin-right:4px}.tag{background:#ede5d4;color:#6f4e22;font-size:12px;border-radius:5px;padding:4px 8px}footer{border-top:1px solid #d7ddda;padding:16px 0 30px;justify-content:space-between}
 #swipe{max-width:280px}#wipeBox{justify-content:center;margin-top:10px}.err{padding:18px;color:#a63213}
 @media(max-width:800px){main,header{padding:0 12px}header{padding-block:12px;flex-wrap:wrap}.grid,.lower{grid-template-columns:1fr;gap:8px}.lower{gap:20px}.section{margin:15px 0 12px;gap:9px}button,a,select,.controls button{font-size:12px;padding:7px 9px}.bar{padding:9px 10px}figcaption{top:6px;left:6px;font-size:11px}.subtitle{font-size:12px;gap:6px}.controls,.row{gap:6px}.small{font-size:10px}#events{gap:5px}#events button{font-size:12px}#play{min-width:64px}.brand{font-size:20px}.seekrow{gap:4px}.tabs{flex-wrap:wrap}.stats{gap:10px}.stats strong{font-size:16px}}
+#verdict{display:inline-flex;align-items:center;color:#75440a;background:#fff0cd;padding:5px 9px;border-radius:5px;font-weight:600;margin:3px 0 8px}
+#verdict.ok{color:var(--green,#165948);background:#dcefe6}
+#inspection{margin:28px 0 16px} #choices{margin:12px 0;flex-wrap:wrap} #photos img{width:100%;display:block}
+#photos.single{grid-template-columns:1fr;max-width:950px;margin:auto}
+#photos a{display:block} #photos figure{background:#202824} #photos figcaption{pointer-events:none}
+#reviews{padding:13px 0;border-block:1px solid #d4dbd5}#reviews summary{cursor:pointer;font-weight:600}
+#reviews dl{margin:12px 0}#reviews dt{color:var(--green,#165948);font-weight:600;margin-top:12px}
+#reviews dd,#reviews p{margin:4px 0;font-size:14px;line-height:1.75;color:#455e56;overflow-wrap:anywhere}
+#reviews .grid{margin-top:16px;gap:24px;align-items:start}
 </style>
 <header><div class="brand">Real2Sim</div><nav id="scenes"></nav><span class="small">RGB / DEMONSTRATION</span></header>
 <main>
-<div class="section"><div><h1 id="title"></h1><p class="subtitle" id="intro"></p></div>
+<div class="section"><div><div id="verdict"></div><h1 id="title"></h1><p class="subtitle" id="intro"></p></div>
 <div class="tabs"><button id="side" class="on">双画面对比</button><button id="wipe">滑动对照</button><button id="overlay">显示轨迹</button></div></div>
 <video id="pair" muted playsinline preload="auto" hidden></video>
 <div id="message" role="alert"></div>
@@ -47,6 +56,20 @@ ul{margin:9px 0;padding-left:20px}.stats{display:grid;grid-template-columns:repe
 <div class="row"><button id="loop">循环播放</button><a id="video" download>同步视频 ↓</a><a id="trace" download>逐帧数据 ↓</a><a id="project" hidden download>Blender 工程 ↓</a></div></div>
 <div id="events" class="row"></div>
 </div>
+<section id="inspection" hidden>
+<h2>定帧检查</h2>
+<p>点击图像可查看完整分辨率。新机位展示同一工程里按可见线索补全的空间。</p>
+<div id="choices" class="row"></div>
+<div id="photos" class="grid">
+<figure id="refFigure"><a id="refLink" target="_blank" rel="noopener"><img id="refImage" alt="原片帧"></a><figcaption>原片</figcaption></figure>
+<figure><a id="stillLink" target="_blank" rel="noopener"><img id="stillImage" alt="高质量静帧"></a><figcaption id="stillName">Cycles</figcaption></figure>
+</div>
+</section>
+<details id="reviews" hidden>
+<summary>查看两轮独立审图记录</summary>
+<div id="reviewRows" class="grid"></div>
+<p>评审者对照过实拍。这些观察只涉及视觉质量，未进行人类盲测。</p>
+</details>
 <div class="lower">
 <section><h2>重建依据与误差</h2><p id="method"></p><div class="stats" id="stats"></div><p id="errornote"></p><ul id="notes"></ul>
 <div id="physical"></div><span class="tag">视觉复刻 · 未签收为整机物理轨迹</span></section>
@@ -104,6 +127,20 @@ function seek(i){
  v.pause();i=Math.max(0,Math.min(d.clock.frames-1,i));frame=i;goal=i;timeline(i);
  let t=d.clock.time_s;v.currentTime=t[i]+.15*((t[i+1]||t[i]+(t[i]-t[i-1]))-t[i]);
 }
+function reviewNotes(items){
+ const labels={geometry:'几何',materials:'材质',lighting:'光照',layout:'布局',detail:'细节',imaging:'成像',background:'背景'};
+ $('reviews').hidden=!items.length;$('reviews').open=false;$('reviewRows').replaceChildren();
+ for(const [i,item] of items.entries()){
+  const box=node('section',$('reviewRows'),'');
+  node('h2',box,i?'成片与原片对照':'母场景');
+  node('p',box,item.views+' 张图  ·  '+item.requirements+' 项要求');
+  const dl=node('dl',box,'');
+  for(const [key,finding] of Object.entries(item.inspection)){
+   node('dt',dl,labels[key]);node('dd',dl,finding)
+  }
+  node('dt',dl,'评审范围与局限');node('dd',dl,item.limitations)
+ }
+}
 function load(){
  v.pause();let k=Number(location.hash.slice(1))-1;
  if(!Number.isInteger(k)||!cases[k])k=0;
@@ -111,6 +148,25 @@ function load(){
  elementText('message','');elementText('title',d.title);document.title=d.title+' · Real2Sim';
  [...$('scenes').children].forEach((x,i)=>x.classList.toggle('on',i===k));
  let t=d.clock;
+ elementText('verdict',d.approved?'母场景与成片已通过独立视觉评审':'审图预览 · 未通过完整视觉验收');
+ $('verdict').classList.toggle('ok',d.approved);
+ reviewNotes(d.reviews||[]);
+ $('inspection').hidden=!d.views.length;
+ $('choices').replaceChildren();
+ d.views.forEach((item,index)=>{
+  const title=item.reference?(t.time_s[item.frame].toFixed(2)+' s'):(item.key==='novel_wide'?'新机位 · 广角':'新机位 · 细节');
+  const btn=node('button',$('choices'),title);
+  function view(){
+   [...$('choices').children].forEach(el=>el.classList.toggle('on',el===btn));
+   $('refFigure').hidden=!item.reference;$('refFigure').style.display=item.reference?'':'none';
+   $('photos').classList.toggle('single',!item.reference);
+   if(item.reference)$('refLink').href=$('refImage').src=path+item.reference;
+   $('stillLink').href=$('stillImage').src=path+item.file;
+   elementText('stillName','Cycles · '+title);
+  }
+  btn.onclick=()=>{view();if(item.reference)seek(item.frame)};
+  if(index===0)view()
+ });
  elementText('intro',(d.annotations?'含附加标注':'仅 RGB 输入')+'　/　'+t.size_wh.join(' × ')+'　/　'+t.frames+' 帧　/　'+(t.fps||'动态')+' fps');
  elementText('method',d.method);$('seek').max=t.frames-1;
  $('project').hidden=!d.has_project;$('project').href=path+'scene.blend';$('project').download='demonstration-'+(k+1)+'.blend';

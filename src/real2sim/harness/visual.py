@@ -23,7 +23,13 @@ def master(p):
     return (p / "visual.json").is_file()
 
 
+def movie(p):
+    return (p / "fit.json").is_file()
+
+
 def receipt(p):
+    if movie(p):
+        return checksum(p / "fit.json")
     return checksum(p / ("visual.json" if master(p) else "checks.json"))
 
 
@@ -44,7 +50,12 @@ def authored_views(spec):
 
 def form(p):
     """Generate from live outputs. The caller cannot choose which views are mandatory."""
-    if master(p):
+    if movie(p):
+        from .demo_fit import review_views
+
+        images, required = review_views(p)
+        stage = "replay"
+    elif master(p):
         spec = study.validate(p)
         check(not spec["draft"], "Draft renders cannot be signed")
         plan = engine.read(p / "plan.json")
@@ -94,7 +105,8 @@ def assess(p, report):
     )
     for k in ("standard", "stage", "receipt"):
         check(report[k] == expected[k], "Stale or mismatched " + k)
-    spec = engine.read(p / ("visual.json" if master(p) else "request.json"))
+    name = "fit.json" if movie(p) else ("visual.json" if master(p) else "request.json")
+    spec = engine.read(p / name)
     artist = spec.get("artist") or spec.get("art", {}).get("artist")
     check(realism.text(artist), "Record the actual author before requesting review")
     check(
@@ -133,7 +145,7 @@ def assess(p, report):
             if group == "requirements":
                 view = item["view"]
                 check(view in report["views"], "Missing view for " + key)
-                if not master(p):
+                if expected["stage"] == "isaac":
                     sensor = view.split("/")[-1]
                     if key in realism.VIEWS[2:]:
                         check(sensor == key, "Wrong sensor for " + key)
@@ -151,6 +163,32 @@ def assess(p, report):
     }
 
 
+def review_status(p, stamp):
+    """Show the recorded outcome and repair path without changing release state."""
+    if stamp["stage"] == "rejected":
+        record = p / ("assessment.json" if master(p) or movie(p) else "review.json")
+        if not record.is_file():
+            return stamp
+        decision = engine.read(record)
+        problems = decision.get("quality", {}).get("issues", [])
+        if not problems:
+            problems = decision.get("critique", {}).get("blockers", [])
+        if master(p):
+            action = "Correct the findings. Render a new directory with --previous " + str(p)
+        elif movie(p):
+            action = "Revise the source of the defect, rerender and submit a fresh replay."
+        else:
+            action = "Correct the findings, rebuild and review a new scene."
+        return dict(stamp, issues=problems or [decision.get("note", "Review rejected")], next=action)
+    if stamp["stage"] == "review_required":
+        return dict(stamp, next="Independent review: agent critique-form " + str(p))
+    return stamp
+
+
+def endpoint(p):
+    return "replay" if movie(p) else "visual"
+
+
 def sign(p, decision, note, critique_file):
     check(
         engine.read(p / "status.json")["stage"] == "review_required"
@@ -160,6 +198,8 @@ def sign(p, decision, note, critique_file):
     check(decision in ("accept", "reject"), "Invalid review action")
     if decision == "accept":
         check(critique_file, "Use --critique with independent review")
+    if movie(p):
+        check(engine.read(p / "fit.json").get("master"), "Preview cannot be signed")
     data = {"decision": decision, "note": note}
     if critique_file:
         data["critique"] = engine.read(critique_file)
@@ -170,28 +210,28 @@ def sign(p, decision, note, critique_file):
         )
     engine.write(p / "assessment.json", data)
     if decision == "reject":
-        engine.status(p, "rejected", through="visual")
+        engine.status(p, "rejected", through=endpoint(p))
         return data
     engine.write(
         p / "release.json",
         {
-            "through": "visual",
+            "through": endpoint(p),
             "standard": study.STANDARD,
             "visual": receipt(p),
             "assessment": checksum(p / "assessment.json"),
         },
     )
-    engine.status(p, "visual", through="visual")
+    engine.status(p, endpoint(p), through=endpoint(p))
     return verify(p)
 
 
 def verify(p):
-    check(engine.read(p / "status.json")["stage"] == "visual", "Master is not approved")
+    check(engine.read(p / "status.json")["stage"] == endpoint(p), "Visual review is not approved")
     release = engine.read(p / "release.json")
     check(
         release
         == {
-            "through": "visual",
+            "through": endpoint(p),
             "standard": study.STANDARD,
             "visual": receipt(p),
             "assessment": checksum(p / "assessment.json"),
@@ -205,7 +245,8 @@ def verify(p):
         "Invalid master assessment",
     )
     return {
-        "through": "visual",
+        "through": endpoint(p),
+        "sft_eligible": False,
         "visual": result,
         "physics_verified": False,
         "task_verified": False,
@@ -215,6 +256,7 @@ def verify(p):
 def bind(req, folder):
     """Attach reference, calibration, editable source, frozen geometry and independent review."""
     folder = Path(folder).resolve(strict=True)
+    check(master(folder) and not movie(folder), "A scene requires an approved master")
     verify(folder)
     spec = engine.read(folder / "visual.json")
     req["master"] = str(folder)

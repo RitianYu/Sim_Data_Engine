@@ -5,7 +5,9 @@
 | 层 | 代码 | 接口与责任 |
 | --- | --- | --- |
 | 请求 | harness/cli.py、workflow.py、library.py | 检查输入证据、父级签收、资产版本和终点，拒绝未知字段 |
-| 参考与母场景 | harness/study.py、inputs、rooms | 从文本检索实拍或读标定输入，生成建模资料，冻结草稿与正式工程，派生工位 |
+| 参考与母场景 | harness/study.py、inputs、rooms | 统一文字实拍、标定视图、外观视频和示范的参考包，冻结草稿与正式工程，按静态环境派生工位 |
+| 示范输入 | inputs/video.py、harness/demonstration.py、rooms/animated.py | 帧索引、原片时钟、可选标注及母场景的观察机位 |
+| 示范成片 | harness/demo_render.py、demo_fit.py、demo_report.py | 按已签收动画逐帧渲染，复核原片时间和事件，成片独立签收后导出离线比较 |
 | 视觉验收 | harness/visual.py、realism.py | 按产物生成必审视图和逐项证据，签收、拒收和重新验证。historical.py 只复验旧结果 |
 | 建模 | assets、backends/blender、harness/objects.py | 建立视觉源文件、标米制单位、物理代理及对象关系 |
 | 仿真 | backends/isaac、robots、scenes | 加载原生本体，建立独立支架与碰撞，静置、关节响应、三机观测及可达检查 |
@@ -15,6 +17,8 @@
 | 训练发布 | labels | 绑定专家画面、隔离在线决策来源、说明验收、模板和标签复验 |
 
 ## 状态与责任
+
+参考包进入 `study.build`，草稿与修订共用 `rooms.render`。示范从同一流程生成动画母场景。母场景和成片均进入 `visual.form → assess → sign → verify`。被退回时保留目录和逐项观察。只有同一证据链复验成功后才能发布。视觉终点的 `visual` 和 `replay` 都不会授予整机物理或训练资格。详见[示范接口](demonstration.md)。
 
 1. 视觉源与仿真代理按单位、坐标、资产版本和实例 ID 关联。库中 USD 优先保留原引用。Isaac Sim 负责工位验收和在线观测。[实测轨迹成像](trajectory-rendering.md)默认用 Blender Cycles，可选 Isaac Sim Path Tracing。比较几何、遮挡和材质，允许两种引擎有光照差异。
 2. 场景工单在静置和检查后等待视觉签收。拒收保留原目录，修复后另建工单。复验需核对物理测量、审图和依赖。

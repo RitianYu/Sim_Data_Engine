@@ -11,7 +11,7 @@ from real2sim.engine import read, write
 from real2sim.inputs.video import clock
 from real2sim.schemas.scene import check
 
-from . import study
+from . import study, visual
 from .demo_fit import check_clock, verified
 
 
@@ -68,13 +68,32 @@ def pair(source, render, target, original):
     check_clock(dict(original, size_wh=[w * 2, h]), clock(target))
 
 
-def export(fits, out, *, with_projects=False):
+def observations(path):
+    """Only distribute critique text if requested. Omit internal paths and reviewer IDs."""
+    report = read(path / "assessment.json")["critique"]
+    return {
+        "views": len(report["views"]),
+        "requirements": len(report["requirements"]),
+        "inspection": {k: report["inspection"][k]["finding"] for k in visual.DIMENSIONS},
+        "limitations": report["limitations"],
+    }
+
+
+def export(fits, out, *, with_projects=False, preview=False, with_review=False):
     study.fresh(out)
     check(fits and len(set(fits)) == len(fits), "Expected distinct reconstructions")
+    check(not (with_review and preview), "A preview cannot publish signed findings")
+    # Validate every case before creating a single distributable file.
+    records = []
+    for fit in fits:
+        if not preview:
+            check(visual.movie(fit), "Expected a replay")
+            visual.verify(fit)
+        records.append(verified(fit))
     out.mkdir(parents=True)
     cases = []
-    for number, fit in enumerate(fits, 1):
-        info = verified(fit)
+    for number, info in enumerate(records, 1):
+        fit = fits[number - 1]
         spec = read(Path(info["packet"]) / "demo.json")
         source = Path(spec["video"])
         take = Path(info["take"])
@@ -90,6 +109,8 @@ def export(fits, out, *, with_projects=False):
             title=info["title"],
             metrics=info["metrics"],
             task_verified=False,
+            sft_eligible=False,
+            visual_approved=not preview,
             annotations=len(spec["annotations"]),
         )
         write(dst / "tracks.json", tracks)
@@ -117,6 +138,22 @@ def export(fits, out, *, with_projects=False):
             for key in tracks["labels"]
         }
         record["has_project"] = with_projects
+        record["approved"] = not preview
+        if with_review:
+            record["reviews"] = [observations(Path(info["master"])), observations(fit)]
+        record["views"] = []
+        if info.get("master"):
+            master = Path(info["master"])
+            views = read(master / "plan.json")["frames"]
+            for j, view in enumerate(views):
+                name = f"still{j}.png"
+                shutil.copyfile(master / "work" / f"{j}.png", dst / name)
+                item = {"key": view["key"], "file": name, "frame": view["frame"]}
+                if view["role"] == "reference":
+                    pos = info["indices"].index(view["frame"])
+                    item["reference"] = f"ref{j}.png"
+                    shutil.copyfile(fit / "source" / f"{pos:04d}.png", dst / item["reference"])
+                record["views"].append(item)
         if with_projects:
             shutil.copyfile(take / "scene.blend", dst / "scene.blend")
         cases.append(record)
@@ -131,5 +168,6 @@ def export(fits, out, *, with_projects=False):
     return {
         "page": str(out / "index.html"),
         "cases": len(cases),
+        "visual_approved": not preview,
         "task_verified": False,
     }

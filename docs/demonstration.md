@@ -45,25 +45,57 @@ JOB=$(mktemp -d "$PWD/exp_output/demo-XXXXXXXX") || exit 1
 
 **可选真机数据**只有在相机、时钟、TCP 定义和单位已确认时才加入拟合。向 rig 添加 registration，给出 annotation_index、world_from_base 刚体 4×4 矩阵、start_s 和 seconds_per_video_second。此时 arms 的键只能为 left 或 right。标注 NPZ 需含单调递增的 t 秒和形状 N×2×7 的 eef_base，左右臂顺序，XYZ 米和 WXYZ 单位四元数。把视频相对秒数乘时间比例并加起始偏移得到标注时间。当前只约束锚点的 TCP 位置。缺少 registration 时仅登记输入，时钟覆盖不足会拒绝执行。
 
-## 同步交付
+## 冻结动画母场景
 
-在 `$JOB/take` 由作者保存以下四份成品。
+入口、独立评审和返工规则与[其他输入](harness.md#三种输入共用一套视觉验收)相同。这里以机器人示范为例。每个工单只处理一个原片时钟。制作前可在 `agent demo` 后附加 `--keyframes 50 177`，把关键接触和放开时刻加入自动抽样。数字从零计，不能越界。
 
-| 文件 | 检查方法 |
-| --- | --- |
-| scene.blend | 保留可编辑几何与动画，打包贴图。在独立 Blender 进程重新打开并检验各帧。CLI 只核对容器标记及内容摘要 |
-| replica.mp4 | 纯渲染，无原片合成，宽高比和帧数匹配原片。逐帧相对 PTS 误差不超过 1 毫秒。变帧率视频应按原时间轴编码 |
-| novel.jpg | 用工程重新渲染的新机位。保留原片看不到的区域的推断说明 |
-| tracks.json | 包含 video_sha256、method、limitations、labels、events 和 frames。labels 映射点名到中文名。frames 从 0 连续排列，每帧有 frame 和 points。每个点都有场景米制 xyz、原片像素系投影 uv 和可见观测 observed，缺失观测填 null |
+作者从原片读出工作面尺度、相机投影与前中后景。按原机位拟合姿态并把估计写成逐帧 `tracks.json`。执行 `agent demo-solve` 只是可选的辅助。使用米制、贴图打包的独立工程。第 i 帧对应 Blender 的 i+1 帧，活动相机复刻原片机位，允许自身运动，禁止标记切机。另建名为 `novel_wide` 和 `novel_detail` 的独立相机，检查广角和操作细节。
 
-可选 `probes.json` 用于给独立接触试验关联证据。每项为 track、frames 首尾闭区间、record 与 replay 两份独立 NPZ 相对路径、pairs 接触键列表和 scope 简介。NPZ 包含 frame、motion（世界 XYZ 与 XYZW）、command、drivers 和逐步接触计数。检查两次输入和接触记录、姿态重放以及对应物体位置。局部测试不得替代整机实测。
+每个版本提供 scene.blend、author.py 和 design.json。design 记录 place_light、must_have、inferred 和 revision。must_have 与 inferred 是非空字符串数组。materials 为来源清单，每项含 source、license，可带 file。exposure_gain 是覆盖全片的线性增益（0.125 至 8），在草稿阶段校准。可指定从零计的 novel_frame。可用 author_files 列出脚本同目录依赖的 JSON、Python、CSV 和 NPZ 文件名，工单会复制并校验。遇到已降噪源片时可设 sensor_exposures（1 至 8，默认 1）。此参数仅对同一时刻、同一线性画面多次独立运行 VTT 传感器噪声模拟并求均值。全片使用相同配置，不混合相邻帧。请保留所有脚本依赖、材质来源、动作估计和每次改动的证据。
 
 ```bash
-./r2s.sh agent demo-fit "$JOB/source" "$JOB/take" --title "工具台" --output "$JOB/fit"
+# d0 和 d1 是作者在看过原图后制作的草稿和修订版
+./r2s.sh agent render "$JOB/source" "$JOB/d0/scene.blend" \
+  --author "$JOB/d0/author.py" --design "$JOB/d0/design.json" \
+  --draft --gpu 0 --output "$JOB/draft"
+# 对照 draft/review.html 后修改几何、材质、灯光和动画
+./r2s.sh agent render "$JOB/source" "$JOB/d1/scene.blend" \
+  --author "$JOB/d1/author.py" --design "$JOB/d1/design.json" \
+  --previous "$JOB/draft" --gpu 0 --output "$JOB/master"
+./r2s.sh agent critique-form "$JOB/master" > "$JOB/master-review.json"
+```
+
+传入的是包含 demo.json 的完整目录。示范保留原片本体。需要派生 X5 工位时，先单独制作并签收去掉原片机器人的静态环境，再接入原工位装配和重定向流程。传入其中的 author 目录只会得到普通实拍参考，无法进入源视频交付。母场景按 2160 像素宽渲染，Cycles 自适应采样上限 288，最多 16 次反弹。VTT 相机标定模式保持像素几何。每张原图、同刻渲染和两个新机位都要看。请由独立审图者填写表单。按实际结论执行以下一条。
+
+```bash
+# 拒收后在新目录修订。下轮 --previous 可引用退回记录，继续精修时也可引用已复验的母场景
+./r2s.sh agent review "$JOB/master" --decision reject --note "按记录修订" --critique "$JOB/master-review.json"
+# 仅在每项已独立通过时执行 accept
+./r2s.sh agent review "$JOB/master" --decision accept --note "已检查全部视角及必需项" --critique "$JOB/master-review.json"
+./r2s.sh agent verify "$JOB/master"
+```
+
+## 复核成片并交付同步对比
+
+```bash
+./r2s.sh agent demo-render "$JOB/source" "$JOB/master" \
+  --tracks "$JOB/d1/tracks.json" --gpus 0 --output "$JOB/take"
+./r2s.sh agent demo-fit "$JOB/source" "$JOB/take" --master "$JOB/master" \
+  --title "工具台" --output "$JOB/fit"
+./r2s.sh agent demo-report "$JOB/fit" --preview --output "$JOB/inspection"
+./r2s.sh agent critique-form "$JOB/fit" > "$JOB/replay-review.json"
+# 独立审阅 inspection/index.html、fit/source/ 和 fit/render/ 的定帧，填写成片审查表
+./r2s.sh agent review "$JOB/fit" --decision accept --note "复核原片事件与母场景画质" \
+  --critique "$JOB/replay-review.json"
 ./r2s.sh agent verify "$JOB/fit"
 ./r2s.sh agent demo-report "$JOB/fit" --output "$JOB/site" --with-projects
 ```
 
-可在 demo-report 后接多个 fit 目录。浏览器打开 `site/index.html`，支持切换场景、暂停逐帧、调速、滑动对比、显示轨迹和下载。原片与渲染共用一条视频流，原片侧会重新编码，音频不进入网页。网页包含私有原片画面，请限定访问范围。仅在要携带工程时启用 `--with-projects`。
+- 正式渲染复用已验收的工程、采样设置、VTT 相机和曝光。视频采用原片尺寸（宽高需为偶数），输入多张卡时按帧分工。解码后核查全部时间戳，误差上限为 1 毫秒。成片复审在相同源帧比较高质量母图和编码后画面，并增加所有动作事件。查看接触连续性、遮挡、过曝、降噪细节、闪烁和末态。失败退回，用新目录返工。
+- `demo-render --preview` 可在修订期间诊断未签收的非草稿工程。手工产物和旧版数据可使用不带 master 的 demo-fit，接着用显式 `demo-report --preview`。预览永远不构成视觉签收，不能直接转成正式交付。修改母场景、源片、轨迹、渲染、审查表或影像后要重新校验相应阶段。默认导出逐案复验，任一案例失败即阻断整包。
+- 可选的 probes.json 关联局部接触试验。每项包含 track、帧范围 frames、独立 NPZ 路径 record 与 replay、接触键列表 pairs 和 scope。复核驱动输入、逐步接触和物体位姿。姿态已修改时不要沿用先前试验。
+- demo-report 可接多个 fit 目录。打开 site/index.html，同步播放、切换、逐帧检查和查看新机位。原片和渲染同用一个视频时钟，原片侧会重编码，网页不含音频。网页含私有原片画面，限制访问范围。需要携带工程时才用 --with-projects。
 
-**验收边界**　点击事件检查接触与放开、操作顺序、失败尝试和末态。拟合残差不代表独立留出验证或毫米级三维精度。视频拟合永远保持 task_verified=false、sft_eligible=false。正式 X5 工单仍需通过原有的工位、标定、操作适配、实测、独立重放和三机验证。缺少适配器时不能自动改用无示范约束的专家动作。
+**验收边界**　静帧和回放的独立签收都不能证明人类盲测、关节真值或实机可执行性。拟合残差受参与拟合的关键点影响。视觉复刻保持 task_verified=false、sft_eligible=false。正式 X5 工单仍需原有的工位、标定、操作适配、实测、独立重放和三机验收。
+
+正式导出时可加 `--with-review`，在本地网页中展开母场景与成片的七项观察、检查数量与局限。默认不分发评语。包含实拍、评语或工程的包仅留在授权范围内，分发前核对内容。`--preview` 和 `--with-review` 互斥。

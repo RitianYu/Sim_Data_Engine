@@ -160,46 +160,106 @@ def evaluate(packet, take):
     }, paths + extra
 
 
-def bind(packet, take, title, out):
+def master_evidence(master, packet, take):
+    from . import demo_render, visual
+
+    plan = demo_render.master_plan(packet, master)
+    stamp = read(take / "status.json")
+    manifest = read(take / "render.json")
+    outputs = study.snapshot(take / n for n in
+                             ("scene.blend", "replica.mp4", "tracks.json", "novel.jpg"))
+    check(stamp["stage"] == "render_complete" and stamp["preview"] is False
+          and checksum(take / "render.json") == stamp["receipt"]
+          and manifest == dict(standard=study.STANDARD, preview=False,
+                               packet=checksum(packet / "demo.json"), master=visual.receipt(master),
+                               samples=plan["samples"], sensor="vtt.calibrated", outputs=outputs),
+          "Only a verified master render may enter film review")
+    check(checksum(take / "scene.blend") == checksum(master / "room.blend"),
+          "Different animated master")
+    return [master / n for n in ("release.json", "assessment.json", "visual.json")] + [
+        take / "status.json", take / "render.json"]
+
+
+def sample_indices(packet, take):
+    spec = read(packet / "demo.json")
+    events = read(take / "tracks.json")["events"]
+    return sorted(set(spec["keyframes"]).union(e["frame"] for e in events))
+
+
+def stills(out, indices):
+    return [out / side / f"{j:04d}.png"
+            for side in ("source", "render") for j in range(len(indices))]
+
+
+def bind(packet, take, title, out, *, master=None):
+    """Create a pending review, or an expressly non-signable diagnostic."""
+    from real2sim.inputs.video import ffmpeg
+
     study.fresh(out)
     check(text(title), "Missing reconstruction title")
     metrics, files = evaluate(packet, take)
+    indices = sample_indices(packet, take)
+    if master:
+        files.extend(master_evidence(master, packet, take))
     out.mkdir(parents=True)
+    if master:
+        expr = "+".join(f"eq(n\\,{i})" for i in indices)
+        for side, movie in [("source", read(packet / "demo.json")["video"]),
+                            ("render", take / "replica.mp4")]:
+            (out / side).mkdir()
+            ffmpeg(movie, "-vf", "select=" + expr, "-fps_mode", "passthrough",
+                   "-start_number", 0, out / side / "%04d.png")
+        files.extend(stills(out, indices))
     data = {
-        "version": 1,
-        "title": title,
-        "packet": str(packet),
-        "take": str(take),
+        "version": 2, "title": title, "master": str(master) if master else None,
+        "artist": read(packet / "author/study.json")["artist"],
+        "packet": str(packet), "take": str(take), "indices": indices,
         "inputs": study.snapshot([*files, packet / "demo.json"]),
-        "metrics": metrics,
-        "task_verified": False,
-        "sft_eligible": False,
+        "metrics": metrics, "task_verified": False, "sft_eligible": False,
     }
     write(out / "fit.json", data)
-    status(out, "demo_fit", receipt=checksum(out / "fit.json"), task_verified=False)
-    return metrics
+    status(out, "review_required" if master else "preview", through="replay",
+           receipt=checksum(out / "fit.json"), task_verified=False)
+    return dict(metrics, visual_approved=False,
+                next="critique-form" if master else "demo-report --preview")
 
 
 def verified(root):
+    """Check files for preview or review. This is never a release decision."""
     stamp = read(root / "status.json")
-    check(
-        stamp["stage"] == "demo_fit"
-        and stamp["receipt"] == checksum(root / "fit.json"),
-        "Incomplete or altered reconstruction",
-    )
     data = read(root / "fit.json")
-    check(
-        data["version"] == 1
-        and data["task_verified"] is False
-        and data["sft_eligible"] is False,
-        "Visual fits cannot certify physical execution",
-    )
+    check(data["task_verified"] is False and data["sft_eligible"] is False,
+          "Visual fits cannot certify physical execution")
     study.confirm(data["inputs"])
     packet, take = Path(data["packet"]), Path(data["take"])
     metrics, paths = evaluate(packet, take)
-    check(
-        metrics == data["metrics"]
-        and study.snapshot([*paths, packet / "demo.json"]) == data["inputs"],
-        "Different project, video, or reconstruction evidence",
-    )
+    if data["version"] == 2:
+        check(data["artist"] == read(packet / "author/study.json")["artist"]
+              and data["indices"] == sample_indices(packet, take), "Changed review subjects")
+        if data["master"]:
+            paths.extend(master_evidence(Path(data["master"]), packet, take))
+            paths.extend(stills(root, data["indices"]))
+        else:
+            check(stamp["stage"] == "preview", "Missing approved master")
+    else:
+        check(data["version"] == 1 and stamp["stage"] == "demo_fit"
+              and "master" not in data, "Unsupported diagnostic")
+    if stamp["stage"] in ("preview", "demo_fit", "review_required"):
+        check(stamp["receipt"] == checksum(root / "fit.json"), "Altered fit")
+    check(metrics == data["metrics"]
+          and study.snapshot([*paths, packet / "demo.json"]) == data["inputs"],
+          "Different project, video, or reconstruction evidence")
     return data
+
+
+def review_views(root):
+    data = verified(root)
+    check(data.get("master"), "A preview cannot receive visual sign-off")
+    master = Path(data["master"])
+    images = {f"video_{i:06d}": root / "render" / f"{j:04d}.png"
+              for j, i in enumerate(data["indices"])}
+    for j, view in enumerate(read(master / "plan.json")["frames"]):
+        images["master_" + view["key"]] = master / "work" / f"{j}.png"
+    return images, [*read(master / "design.json")["must_have"],
+                    "Movement, occlusion and contact continuity",
+                    "Encoded replay versus full quality master stills"]

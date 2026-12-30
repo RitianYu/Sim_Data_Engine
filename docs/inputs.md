@@ -1,5 +1,7 @@
 # 输入和交付
 
+用户可以从文字、环境实拍或带动作的示范开始。前两类属于 prompt，后一类属于 demonstration。三类都使用[统一视觉验收](harness.md#三种输入共用一套视觉验收)。视频只用于描述环境时提取有代表性的帧，按 photos 或已标定的 capture 建立参考包。需要同时还原动作时按[完整示范流程](demonstration.md)处理。
+
 Agent 先记录原始需求、应保持的属性和允许变化的因素。输入意图、生产方式、交付终点及规划器彼此独立。
 
 - 新场景同时记录[视觉参考来源](harness.md#基准场景逐项对照)。text 使用实拍目录，photos 对应未标定照片，posed 指向已准备的 capture。三者共同使用 agent brief 和 agent render，引用原工单进入后续阶段。reference_kind 独立于 input_mode，不改变规划器。
@@ -11,3 +13,11 @@ Agent 先记录原始需求、应保持的属性和允许变化的因素。输�
 - 用户选择 cuRobo 或 GPT。若指定的规划器、物体或任务缺少适配器，说明缺口并保留已完成的交付。
 
 创建、改造和轨迹工单的字段分别见[场景](harness.md)和[抓放](grasp.md)。只在明确复现桌装模板时才读取[配方输入](recipes.md)。
+
+## 外观视频
+
+当用户给出一段绕房间拍摄的视频且只要求复刻环境，在 brief 的 JSON 中用 `video` 替代 photos。以下字段可直接用于 `./r2s.sh agent brief --request request.json --output exp_output/room-from-video`。未标定的帧只作为外观参考，不读取机器人运动，提供标定时应优先使用 capture。
+
+```json
+{"id":"studio","artist":"room-artist","prompt":"复刻工作室的材料和物件布局","video":"tour.mp4","count":10,"source":"室内环绕实拍","license":"仅供内部制作"}
+```

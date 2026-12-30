@@ -107,12 +107,15 @@ def execute(capture, blend, out, gpu, info, design, job):
         gpu=gpu,
     )
     raw = [out / "work" / f"{i}.npy" for i, _ in enumerate(job["frames"])]
+    if job.get("animated"):
+        raw = ["--demo", out]
+    else:
+        raw.insert(0, engine.REPO / "third_party/vtt/camera.py")
     with (out / "work/camera.log").open("x") as log:
         subprocess.run(
             [
                 "/bin/bash",
                 backend / "room_sensor.sh",
-                engine.REPO / "third_party/vtt/camera.py",
                 *raw,
             ],
             check=True,

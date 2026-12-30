@@ -4,6 +4,20 @@
 
 按用户要求调用模型时，先读[模型推理与标注](inference.md)。任务准备、客户端执行、逐步评分和整轨验收各自独立。默认关闭在线请求。
 
+## 三种输入，共用一套视觉验收
+
+| 入口 | 参考包 | 下一步 |
+|---|---|---|
+| 文本 | `agent brief --request ... --catalog ...` | 已核对的实景与细节图 |
+| 多视角或外观视频 | 同一 brief 接受标定 capture、普通 photos 或[外观视频 video](inputs.md#外观视频) | 标出实测相机和推断区域 |
+| 示范 | `agent demo VIDEO`，可附标注 | 将包含 demo.json 的目录传给 render，保留源片采样时刻 |
+
+`study.build` 负责草稿、修订和冻结，`rooms.render` 负责 Cycles 和 VTT，相机只使用几何与场景线性辐射。三条路径均由 `visual.form → assess → sign → verify` 执行逐项验收。路由选择工作指引，程序根据实际产物和验收记录决定能否发布。
+
+- `draft` 只能用来看差距。在新目录用 `--previous` 引用同一参考包的草稿、已退回或已验收的母场景，保留脚本、改动说明和材质许可。
+- `review_required` 要求独立审图。未填、缺图、作者自审、未通过或证据变更均阻止签收。明确拒收写入 `rejected` 和问题清单。`agent status RUN` 会列出返工原因和下一步，修复后重新出图。已通过的母场景为 `visual`。
+- [示范成片](demonstration.md)额外核对原视频时钟、事件、夹爪与物体、遮挡和画面质量。复审通过为 `replay`，只允许以原视频视觉复刻交付。评审退回时根据原因重新制作母场景或重新渲染、重新绑定。原来的物理和实测轨迹条件继续适用。
+
 ## 从空上下文开始
 
 ```bash
@@ -121,7 +135,7 @@ Isaac 运行器每 4 秒独立记录进程、日志大小与 GPU。启动后确�
 
 ### 两次独立验收
 
-让另一位审阅者用独立上下文读用户需求和参考，看原图和 review.html，填写独立署名、逐项 finding 和 pass、requirements 的 view、limitations 和 blockers。任何失败请使用 reject，保留证据在新目录返工。通过时执行下列命令。visual 请求在第一次 verify 后结束。
+让另一位审阅者用独立上下文读用户需求和参考，看原图和 review.html，填写独立署名、逐项 finding 和 pass、requirements 的 view、limitations 和 blockers。任何失败请使用 reject，保留证据在新目录返工。通过时执行下列命令。仅需环境母场景时在第一次 verify 后结束。若要在已验收版本上继续打磨，先复验原记录，以其为 --previous，在新目录重新渲染、独立审图。验收结论不继承。操作示范的成片还要走[同步复审](demonstration.md#复核成片并交付同步对比)。
 
 ```bash
 ./r2s.sh agent review "$JOB/master" --decision accept --note "$findings" --critique "$JOB/master-review.json"

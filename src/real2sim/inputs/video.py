@@ -93,7 +93,30 @@ def sample(video, n, count):
     return sorted(selected), np.round(motion, 5).tolist()
 
 
-def intake(source, out, *, demonstrator, annotations, prompt, artist, count):
+def extract(source, photos, info, count, keyframes=()):
+    """Collect real frames for either appearance studies or action references."""
+    check(3 <= count <= 48, "Choose 3–48 references")
+    indices, changes = sample(source, info["frames"], count)
+    if keyframes:
+        check(all(type(i) is int and 0 <= i < info["frames"] for i in keyframes),
+              "Source keyframe out of range")
+        indices = sorted(set(indices).union(keyframes))
+        check(len(indices) <= 48, "At most 48 review frames")
+    expr = "+".join(f"eq(n\\,{i})" for i in indices)
+    ffmpeg(
+        source,
+        "-vf",
+        "select=" + expr,
+        "-fps_mode",
+        "passthrough",
+        "-start_number",
+        0,
+        photos / "%03d.png",
+    )
+    return indices, changes
+
+
+def intake(source, out, *, demonstrator, annotations, prompt, artist, count, keyframes=()):
     from real2sim.harness import study
 
     study.fresh(out)
@@ -111,18 +134,7 @@ def intake(source, out, *, demonstrator, annotations, prompt, artist, count):
     status(out, "decoding")
     evidence = {str(p): checksum(p) for p in files}
     info = clock(source)
-    indices, changes = sample(source, info["frames"], count)
-    expr = "+".join(f"eq(n\\,{i})" for i in indices)
-    ffmpeg(
-        source,
-        "-vf",
-        "select=" + expr,
-        "-fps_mode",
-        "passthrough",
-        "-start_number",
-        0,
-        photos / "%03d.png",
-    )
+    indices, changes = extract(source, photos, info, count, keyframes)
     request = {
         "prompt": prompt,
         "id": "video_demo",
@@ -166,7 +178,7 @@ def intake(source, out, *, demonstrator, annotations, prompt, artist, count):
         "packet": str(out),
         "frames": info["frames"],
         "keyframes": indices,
-        "next": "Read author/brief.md and docs/demonstration.md. Fit the original clock.",
+        "next": "Read author/brief.md. Use agent render on this packet, then critique-form, review and verify.",
     }
 
 

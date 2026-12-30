@@ -57,7 +57,9 @@ def register(sub):
     render.add_argument("--author", type=Path, required=True)
     render.add_argument("--design", type=Path)
     render.add_argument("--output", type=Path, required=True)
-    render.add_argument("--gpu", type=int)
+    devices = render.add_mutually_exclusive_group()
+    devices.add_argument("--gpu", type=int)
+    devices.add_argument("--gpus", type=int, nargs="+", help="Render with multiple CUDA devices")
     revision = render.add_mutually_exclusive_group(required=True)
     revision.add_argument("--draft", action="store_true")
     revision.add_argument("--previous", type=Path)
@@ -143,7 +145,7 @@ def execute(a):
     from . import workflow as w
 
     op = a.operation
-    if op in ("demo", "demo-solve", "demo-fit", "demo-report"):
+    if op in ("demo", "demo-solve", "demo-render", "demo-fit", "demo-report"):
         from . import demonstration
 
         print(json.dumps(demonstration.execute(a), ensure_ascii=False, indent=2))
@@ -169,6 +171,10 @@ def execute(a):
     if op == "render":
         from . import study
 
+        if a.gpus:
+            if min(a.gpus) < 0 or len(set(a.gpus)) != len(a.gpus):
+                raise ValueError("Choose distinct, non-negative GPU indices")
+            a.gpu = ",".join(map(str, a.gpus))
         print(
             study.build(
                 a.packet.resolve(),
@@ -253,12 +259,12 @@ def execute(a):
             p = a.source.resolve(strict=True)
         from . import visual
 
-        if op in ("review", "verify") and visual.master(p):
+        if op in ("review", "verify") and (visual.master(p) or visual.movie(p)):
             if op == "review":
                 result = visual.sign(p, a.decision, a.note, a.critique)
             else:
                 if a.baseline:
-                    raise ValueError("A Cycles master cannot certify an X5 scene")
+                    raise ValueError("A visual assessment cannot certify an X5 scene")
                 result = visual.verify(p)
         elif op in ("plan", "build") and w.read(p).get("through") == "trajectory":
             from . import trajectory
@@ -290,7 +296,7 @@ def execute(a):
                 from . import film
 
                 result = film.verify(p)
-            elif (p / "demo.json").is_file() or (p / "fit.json").is_file():
+            elif (p / "demo.json").is_file():
                 if a.baseline:
                     raise ValueError("A demonstration reconstruction is not a baseline")
                 from . import demonstration
@@ -309,7 +315,7 @@ def execute(a):
                 raise SystemExit(
                     "Expected an agent run containing status.json. List reusable scenes with agent scenes."
                 )
-            result = w.read(p / "status.json")
+            result = visual.review_status(p, w.read(p / "status.json"))
             if result["stage"] == "trajectory" and result.get("renderer"):
                 rgb = p / "rgb/status.json"
                 result["rgb"] = w.read(rgb) if rgb.is_file() else {"stage": "missing"}

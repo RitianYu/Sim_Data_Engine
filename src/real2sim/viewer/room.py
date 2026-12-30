@@ -16,7 +16,7 @@ from .appearance import compare
 def encoded(image, angle=0):
     out = io.BytesIO()
     image.convert("RGB").rotate(angle, expand=True).save(
-        out, "JPEG", quality=94, subsampling=0, optimize=True
+        out, "JPEG", quality=94, subsampling=0
     )
     return "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode("ascii")
 
@@ -63,7 +63,7 @@ def report(capture, out, info, design, job):
             size = rgb.size
         if v["role"] != "novel":
             j, f = references[v["key"]]
-            src = capture / f["rgb"]
+            src = capture / f["rgb"] if capture else f["file"]
             with Image.open(src) as im:
                 pair["reference"] = encoded(
                     im.convert("RGB").resize(size, Image.Resampling.LANCZOS), angle

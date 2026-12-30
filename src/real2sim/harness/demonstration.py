@@ -17,17 +17,26 @@ def register(cmd):
     )
     prepare.add_argument("--artist", default="scene-author")
     prepare.add_argument("--count", type=int, default=12)
+    prepare.add_argument("--keyframes", type=int, nargs="+", default=[],
+                          help="Include zero-based event frames in addition to automatic samples")
     solve = cmd.add_parser(
         "demo-solve", help="Fit an articulated visual rig to source landmarks"
     )
     solve.add_argument("packet", type=Path)
     solve.add_argument("design", type=Path)
+    film = cmd.add_parser("demo-render", help="Render motion from the frozen animated master")
+    film.add_argument("packet", type=Path)
+    film.add_argument("master", type=Path)
+    film.add_argument("--tracks", type=Path, required=True)
+    film.add_argument("--gpus", type=int, nargs="+", required=True)
+    film.add_argument("--preview", action="store_true", help="Diagnostic render only")
     fit = cmd.add_parser(
         "demo-fit", help="Bind and check a Blender motion reconstruction"
     )
     fit.add_argument("packet", type=Path)
     fit.add_argument("take", type=Path)
     fit.add_argument("--title", required=True)
+    fit.add_argument("--master", type=Path)
     report = cmd.add_parser(
         "demo-report", help="Create a local, frame-synchronized comparison"
     )
@@ -36,8 +45,14 @@ def register(cmd):
         action="store_true",
         help="Include private Blender files in this local bundle",
     )
+    report.add_argument(
+        "--with-review",
+        action="store_true",
+        help="Include the two signed assessments' inspection notes and limitations",
+    )
     report.add_argument("fits", type=Path, nargs="+")
-    for p in (prepare, solve, fit, report):
+    report.add_argument("--preview", action="store_true", help="Watermarked review, no visual release")
+    for p in (prepare, solve, film, fit, report):
         p.add_argument("--output", type=Path, required=True)
 
 
@@ -52,26 +67,38 @@ def execute(a):
             prompt=a.prompt,
             artist=a.artist,
             count=a.count,
+            keyframes=a.keyframes,
         )
     if a.operation == "demo-solve":
         from .demo_solve import solve
 
         return solve(a.packet.resolve(), a.design.resolve(), out)
+    if a.operation == "demo-render":
+        from .demo_render import render
+
+        return render(a.packet.resolve(), a.master.resolve(), a.tracks.resolve(), out,
+                      a.gpus, preview=a.preview)
     if a.operation == "demo-fit":
         from .demo_fit import bind
 
-        return bind(a.packet.resolve(), a.take.resolve(), a.title, out)
+        return bind(a.packet.resolve(), a.take.resolve(), a.title, out,
+                    master=a.master.resolve() if a.master else None)
     from .demo_report import export
 
-    return export([p.resolve() for p in a.fits], out, with_projects=a.with_projects)
+    return export(
+        [p.resolve() for p in a.fits],
+        out,
+        with_projects=a.with_projects,
+        preview=a.preview,
+        with_review=a.with_review,
+    )
 
 
 def verify(p):
     if (p / "fit.json").is_file():
-        from .demo_fit import verified
+        from .visual import verify as verify_visual
 
-        data = verified(p)
-        return {"kind": "rgb_fit", "metrics": data["metrics"], "task_verified": False}
+        return verify_visual(p)
     packet = video.verify_packet(p)
     return {
         "kind": "rgb_packet",

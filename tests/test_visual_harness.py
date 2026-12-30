@@ -53,6 +53,19 @@ class VisualHarness(unittest.TestCase):
         engine.write(p / "catalog.json", self.photos)
         engine.write(p / "request.json", self.req)
 
+    def test_author_support_files_cannot_change_the_review_protocol(self):
+        p = self.p
+        author = p / "artist.py"
+        author.write_text("# test")
+        work = p / "bundle"
+        work.mkdir()
+        design = dict(author_files=["catalog.json"])
+        paths = study.author_inputs(author, design, work)
+        self.assertEqual(engine.read(paths[0]), engine.read(p / "catalog.json"))
+        for name in ("../catalog.json", "catalog.json", "request.json", str(p / "request.json")):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                study.author_inputs(author, dict(author_files=[name]), work)
+
     def test_search_and_deduplicate(self):
         p = self.p
         study.prepare(p / "request.json", p / "packet", p / "catalog.json")
@@ -137,6 +150,35 @@ class VisualHarness(unittest.TestCase):
         engine.write(p / "status.json", {"stage": "review_required"})
         return complete(visual.form(p))
 
+    def test_further_revision_preserves_prior_signoff(self):
+        p = self.p
+        critique = self.make_master()
+        earlier = study.validate(p)
+        with self.assertRaisesRegex(ValueError, "pending"):
+            study.revision_evidence(p, earlier)
+        engine.write(p / "review.json", critique)
+        visual.sign(p, "accept", "first master", p / "review.json")
+        paths = study.revision_evidence(p, earlier)
+        self.assertIn(p / "release.json", paths)
+        self.assertIn(p / "assessment.json", paths)
+        engine.write(p / "assessment.json", {"decision": "reject"})
+        with self.assertRaisesRegex(ValueError, "receipt"):
+            study.revision_evidence(p, earlier)
+
+    def test_every_dimension_blocks_every_new_master(self):
+        self.make_master()
+        p = self.p
+        for kind in ("text", "photos", "posed", "demonstration"):
+            engine.write(p / "visual.json", dict(engine.read(p / "visual.json"), kind=kind))
+            for dimension in visual.DIMENSIONS:
+                with self.subTest(kind=kind, dimension=dimension):
+                    critique = complete(visual.form(p))
+                    critique["inspection"][dimension]["pass"] = False
+                    engine.write(p / "review.json", critique)
+                    with self.assertRaisesRegex(ValueError, "Unresolved"):
+                        visual.sign(p, "accept", "blocked", p / "review.json")
+                    self.assertFalse((p / "release.json").exists())
+
     def test_reject_incomplete_master(self):
         p = self.p
         report = self.make_master()
@@ -151,6 +193,9 @@ class VisualHarness(unittest.TestCase):
             visual.sign(p, "accept", "check", p / "form.json")
         visual.sign(p, "reject", "background", p / "form.json")
         self.assertFalse((p / "release.json").exists())
+        repair = visual.review_status(p, engine.read(p / "status.json"))
+        self.assertIn("--previous", repair["next"])
+        self.assertIn("background", str(repair["issues"]))
         with self.assertRaises(ValueError):
             visual.verify(p)
 

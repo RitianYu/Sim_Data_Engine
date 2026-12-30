@@ -95,7 +95,7 @@ def prepare(request, out, catalog=None):
     name = identifier(data["id"])
     files = [request]
     check(
-        sum(["capture" in data, "photos" in data, catalog is not None]) <= 1,
+        sum(["capture" in data, "photos" in data, "video" in data, catalog is not None]) <= 1,
         "Use one reference source",
     )
     if "capture" in data:
@@ -127,8 +127,23 @@ def prepare(request, out, catalog=None):
             files.append(root / "work/points.npy")
     else:
         root = None
-        kind = "photos" if "photos" in data else "text"
-        if kind == "photos":
+        kind = "photos" if "photos" in data or "video" in data else "text"
+        if "video" in data:
+            from real2sim.inputs.video import clock, extract
+
+            source = (request.parent / data["video"]).resolve(strict=True)
+            check(text(data.get("source")) and text(data.get("license")),
+                  "Record recording source and rights")
+            photos = out / "frames"
+            photos.mkdir(parents=True)
+            info = clock(source)
+            indices, _ = extract(source, photos, info, data.get("count", 10))
+            refs = [{"file": str(photos / f"{j:03d}.png"),
+                     "source": f"{data['source']} · frame {i}",
+                     "role": "context" if j == 0 else "detail", "license": data["license"]}
+                    for j, i in enumerate(indices)]
+            files.append(source)
+        elif kind == "photos":
             check(isinstance(data["photos"], list), "Expected real photo records")
             refs = [
                 dict(p, file=str((request.parent / p["file"]).resolve(strict=True)))
@@ -151,7 +166,8 @@ def prepare(request, out, catalog=None):
             "Record source, role and rights for each photograph",
         )
         files.extend(Path(p["file"]) for p in refs)
-        out.mkdir(parents=True)
+        if "video" not in data:
+            out.mkdir(parents=True)
         context_sheet(refs, out)
         engine.write(
             out / "design.json",
@@ -195,13 +211,67 @@ def prepare(request, out, catalog=None):
     return out / "brief.md"
 
 
+def author_inputs(author, design, out):
+    """Freeze explicitly listed local dependencies beside the author script."""
+    names = design.get("author_files", [])
+    check(isinstance(names, list), "Expected author_files list")
+    saved = []
+    for name in names:
+        check(text(name) and Path(name).name == name and name not in (".", "..")
+              and Path(name).suffix.lower() in {".json", ".py", ".csv", ".npz"},
+              "Declare individual author inputs in the script directory")
+        src = (author.parent / name).resolve(strict=True)
+        dst = out / name
+        check(src.parent == author.parent.resolve() and src.is_file()
+              and not dst.exists() and name not in {
+                  "plan.json", "design.json", "visual.json", "review.json", "fit.json",
+                  "assessment.json", "release.json", "demo.json", "request.json",
+                  "render.json", "trajectory.json", "study.json", "checks.json"},
+              "Author input conflicts with harness evidence")
+        shutil.copyfile(src, dst)
+        saved.append(dst)
+    return saved
+
+
+def revision_evidence(previous, earlier):
+    """Keep the exact earlier review when revising an already inspected scene."""
+    files = [previous / "visual.json", *(Path(k) for k in earlier["files"])]
+    stage = engine.read(previous / "status.json")["stage"]
+    if earlier["draft"]:
+        check(stage == "draft", "Expected a completed draft")
+    elif stage == "rejected":
+        decision = engine.read(previous / "assessment.json")
+        check(decision["decision"] == "reject", "Expected a rejection record")
+        files.append(previous / "assessment.json")
+    elif stage == "visual":
+        from .visual import verify
+
+        check(verify(previous)["through"] == "visual", "Invalid previous master")
+        files.extend([previous / "assessment.json", previous / "release.json"])
+    else:
+        raise ValueError("Finish the pending visual review before revising")
+    return files
+
+
 def build(packet, blend, author, design, out, gpu, previous=None, draft=False):
     fresh(out)
+    motion = None
+    if (packet / "demo.json").is_file():
+        from real2sim.inputs.video import verify_packet
+
+        motion = verify_packet(packet)
+        packet = packet / "author"
     spec = engine.read(packet / "study.json")
     confirm(spec["inputs"])
     check(spec["standard"] == STANDARD, "Unknown visual format")
     root = Path(spec["capture"]) if spec["capture"] else None
     d = engine.read(design)
+    if motion:
+        d["id"] = spec["id"]
+        d["seen_all"] = True
+        d.setdefault("objects", {})
+        d.setdefault("exposure_ev", {})
+        spec.update(input_mode="demonstration", demo=checksum(packet.parent / "demo.json"))
     check(
         d.get("seen_all") is spec["seen_all"],
         "Regenerate the brief when a held-out frame is revealed",
@@ -211,6 +281,9 @@ def build(packet, blend, author, design, out, gpu, previous=None, draft=False):
         "Need independent author.py and room.blend",
     )
     files = [packet / "study.json"]
+    if motion:
+        files.append(packet.parent / "demo.json")
+        files.extend(Path(name) for name in motion["evidence"])
     if not draft:
         check(
             previous is not None and text(d.get("revision")),
@@ -218,8 +291,9 @@ def build(packet, blend, author, design, out, gpu, previous=None, draft=False):
         )
         earlier = validate(previous)
         check(
-            earlier["packet"] == checksum(packet / "study.json") and earlier["draft"],
-            "Draft must come from this brief",
+            earlier["packet"] == checksum(packet / "study.json")
+            and earlier.get("demo") == spec.get("demo"),
+            "Previous revision must come from this brief",
         )
         check(
             earlier["author"] != checksum(author)
@@ -227,8 +301,7 @@ def build(packet, blend, author, design, out, gpu, previous=None, draft=False):
             "Revise the author or scene after the draft",
         )
         check(earlier["blend"] != checksum(blend), "Unchanged Blender scene")
-        files.append(previous / "visual.json")
-        files.extend(Path(p) for p in earlier["files"])
+        files.extend(revision_evidence(previous, earlier))
         check(d.get("materials"), "Document authored and external materials")
         for asset in d["materials"]:
             check(
@@ -247,7 +320,12 @@ def build(packet, blend, author, design, out, gpu, previous=None, draft=False):
         if root
         else {"source": {"video_id": spec["id"]}, "frames": []}
     )
-    job = render.plan(info, d, draft)
+    if motion:
+        from real2sim.rooms.animated import plan
+
+        job, info = plan(motion, spec, d, draft)
+    else:
+        job = render.plan(info, d, draft)
     check(
         {"novel_wide", "novel_detail"}
         <= {f["key"] for f in job["frames"] if f["role"] == "novel"},
@@ -259,6 +337,7 @@ def build(packet, blend, author, design, out, gpu, previous=None, draft=False):
     if draft:
         shutil.copyfile(blend, out / "draft.blend")
     try:
+        files.extend(author_inputs(author, d, out))
         page = render.execute(root, blend, out, gpu, info, d, job)
         files.extend(
             out / n
@@ -327,8 +406,10 @@ def derive(master, sites, out, paper=None):
     from .visual import verify
 
     fresh(out)
-    verify(master)
+    check(verify(master)["through"] == "visual", "Expected a room master, not a replay")
     info = engine.read(master / "visual.json")
+    check(not info.get("demo"),
+          "Separate the source embodiment before deriving a fixed X5 station")
     return orders_for_sites(
         info["id"], master / "room.blend", engine.read(sites), out, paper, master=master
     )

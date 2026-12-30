@@ -1,0 +1,9 @@
+{
+  "id": "studio",
+  "artist": "room-artist",
+  "prompt": "复刻工作室的材料和物件布局",
+  "video": "tour.mp4",
+  "count": 10,
+  "source": "室内环绕实拍",
+  "license": "仅供内部制作"
+}

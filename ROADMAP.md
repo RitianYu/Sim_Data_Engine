@@ -4,6 +4,9 @@ Real2Sim is in active development. Scope and supported commands are described in
 
 ## Available
 
+- Shared visual review for text, calibrated or uncalibrated imagery, and action videos.
+- Editable Blender demonstration reconstruction with optional motion annotations, separate movie review and synchronized comparison.
+
 - Scene authoring, review and layout edits with a fixed dual-arm X5 rig.
 - Seeded Pick fixture variants with support relations, robot initialization, head camera and lighting changes, independent scene review and occlusion analysis.
 - Geometry audits, collider repair and replay-based grasp checks.
@@ -20,7 +23,7 @@ Real2Sim is in active development. Scope and supported commands are described in
 ## Planned
 
 - Resumable distributed production and large-cohort validation.
-- Demonstration-guided motion and multimodal reconstruction.
+- Task-specific retargeting of demonstrated motion to physically validated X5 executions.
 - Visual feedback supervision, coordinated bimanual manipulation and recovery.
 
 ## Under consideration
