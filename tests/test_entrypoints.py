@@ -101,6 +101,7 @@ class CommandTests(unittest.TestCase):
             "motion": "verify candidate",
             "labels": "verify dataset",
             "inference": "status queue",
+            "navigation": "build master config.json --output output",
         }
         self.assertEqual(set(requests), set(GROUPS))
         for group, cmd in requests.items():

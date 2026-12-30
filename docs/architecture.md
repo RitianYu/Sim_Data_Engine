@@ -11,6 +11,7 @@
 | 视觉验收 | harness/visual.py、realism.py | 按产物生成必审视图和逐项证据，签收、拒收和重新验证。historical.py 只复验旧结果 |
 | 建模 | assets、backends/blender、harness/objects.py | 建立视觉源文件、标米制单位、物理代理及对象关系 |
 | 仿真 | backends/isaac、robots、scenes | 加载原生本体，建立独立支架与碰撞，静置、关节响应、三机观测及可达检查 |
+| 导航场景 | navigation、backends/habitat、backends/blender/export_habitat.py | 从签收母场景导出静态 GLB，指定 Habitat 坐标系，构建和重载 NavMesh，检查路线、控制反馈与 RGB，独立签收 |
 | 操作 | harness/trajectory.py、grasp、motion | 选择允许的规划器，按当前状态执行，保留命令、测量和反馈 |
 | 验收 | tasks、motion/replay.py、motion/diversity.py | 重放、接触与支撑判据、任务成功和轨迹判重 |
 | 轨迹成像 | harness/film.py、cycles.py、labels/dense.py | 按入选实测状态生成三路 RGB，复验帧映射与相机，导出同步视频 |

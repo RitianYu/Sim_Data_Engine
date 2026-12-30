@@ -46,6 +46,8 @@ PYTHONPATH="$PWD/src" "$SIM_PY" -B -m unittest discover -s tests
 
 ## 资产与发布
 
+Habitat-Sim 导航场景使用单独的 `R2S_HABITAT_PY` 解释器，并通过 `navigation doctor` 检查。详细安装和运行参见 [导航场景](navigation.md)。
+
 - 正式场景和 X5 使用同一[发布入口](library.md)。用 `./r2s.sh agent verify library:pick100_S011 --baseline` 做单场检查，`./r2s.sh library verify` 复验全库。`agent scenes` 只列出已签收的场景。
 - 整库通过生产工单发布，单场实验放在 `exp_output/`。从 `examples/sunroom.json` 制作的独立客厅通过签收后，可用 `./r2s.sh agent publish "$RUN" --name sunroom --output "$job/export"` 将独立副本导出到资产根目录以外，后续按绝对路径引用。其他定制场景直接使用验收目录。
 - 单独打包本体前先复核原生 X5 同动作与静态结果，再运行 `./tools/package_x5.sh "$verified_manifest" "$staging/rig"`。只向新目录写入，Kit 内置 MDL 在实际渲染时复验。

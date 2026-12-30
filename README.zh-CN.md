@@ -56,6 +56,8 @@ export SIM_PY="$CONDA_PREFIX/bin/python"
 
 渲染前，按[配置示例](configs/environment.example.env)填写 Blender 和相机运行环境的路径。验证机器人操作还需要 Isaac Sim 和 X5 资产。详见[安装指南](docs/installation.md)和[更多用法](docs/usage.md)。
 
+室内导航场景也可从已签收的 Blender 母场景派生至 Habitat-Sim，生成 NavMesh、配置导航 agent 并验收原生 RGB。入口为 `./r2s.sh agent route create scene --simulator habitat`，详见 [Habitat 导航场景](docs/navigation.md)。
+
 ## 致谢
 
 感谢 [Visual Turing Test](https://github.com/wenhaochai/visual-turing-test) 项目团队。

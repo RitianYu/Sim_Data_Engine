@@ -7,6 +7,7 @@ from .harness import cli as agent
 from .inference import cli as inference
 from .labels import cli as labels
 from .motion import cli as motion
+from .navigation import cli as navigation
 
 GROUPS = {
     "agent": agent,
@@ -18,6 +19,7 @@ GROUPS = {
     "recipe": recipe,
     "photo": photo,
     "scan": scan,
+    "navigation": navigation,
 }
 
 

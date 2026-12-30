@@ -1,0 +1,15 @@
+{
+  "agent_height_m": 1.5,
+  "agent_radius_m": 0.18,
+  "sensor_height_m": 1.25,
+  "resolution": [480, 640],
+  "hfov_deg": 90,
+  "forward_step_m": 0.25,
+  "turn_deg": 15,
+  "max_climb_m": 0.15,
+  "max_slope_deg": 35,
+  "snap_tolerance_m": 0.15,
+  "routes": [
+    {"start": [-1, 0, -1], "goal": [1, 0, 1]}
+  ]
+}

@@ -70,6 +70,10 @@ def catalog():
             "room_render": "scan render CAPTURE BLEND NEW_DIR --design DESIGN [--draft] [--gpu N]",
             "room_rigs": "scan rigs CAPTURE BLEND STATIONS NEW_DIR",
             "route": "agent route MODE ENDPOINT [--input-mode prompt|demonstration] [--reference text|photos|posed]",
+            "navigation_route": "agent route create scene --simulator habitat",
+            "navigation_doctor": "navigation doctor",
+            "navigation_build": "navigation build MASTER CONFIG.json --output NEW_DIR [--gpu N]",
+            "navigation_probe": "navigation probe SCENE.glb CONFIG.json --output NEW_DIR [--gpu N]",
             "plan": "agent plan REQUEST",
             "report": "agent report RUN... --output PAGE.html",
             "publish_scene": "agent publish RUN --name ID",
@@ -116,12 +120,22 @@ def catalog():
     }
 
 
-def route(mode, through, planner=None, reference=None, *, input_mode="prompt"):
+def route(
+    mode, through, planner=None, reference=None, *, input_mode="prompt", simulator="isaac"
+):
     core = {"create": "create", "adapt": "adapt", "batch": "augment"}
     stages = ["visual", "scene", "trajectory", "dataset"]
     check(mode in core and through in stages, "Unknown mode or endpoint")
     check(reference in (None, "posed", "photos", "text"), "Unknown visual source")
     check(input_mode in ("prompt", "demonstration"), "Unknown input mode")
+    check(simulator in ("isaac", "habitat"), "Unknown simulator")
+    if simulator == "habitat":
+        check(
+            mode == "create" and through in ("visual", "scene") and input_mode == "prompt" and not planner,
+            "Habitat supports static room creation through visual or scene",
+        )
+        skills = ["intake", "calibrated" if reference == "posed" else "references", "navigation"]
+        return [".agents/skills/r2s-" + k + "/SKILL.md" for k in skills]
     skills = ["intake"]
     if input_mode == "demonstration":
         skills.append("demonstration")

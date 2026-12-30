@@ -27,6 +27,10 @@ def movie(p):
     return (p / "fit.json").is_file()
 
 
+def navigation(p):
+    return (p / "navigation.json").is_file()
+
+
 def receipt(p):
     if movie(p):
         return checksum(p / "fit.json")
@@ -69,6 +73,17 @@ def form(p):
             "Missing context/detail views",
         )
         stage = "master"
+    elif navigation(p):
+        from real2sim.navigation.workflow import validate
+
+        source, report = validate(p)
+        images = {
+            name: p / "rgb" / name
+            for route in report["routes"]
+            for name in route["images"]
+        }
+        required = source["requirements"]
+        stage = "habitat"
     else:
         spec = engine.read(p / "request.json")
         images = {v: p / "preview" / (v + ".png") for v in realism.review_views(p)}
@@ -106,8 +121,13 @@ def assess(p, report):
     for k in ("standard", "stage", "receipt"):
         check(report[k] == expected[k], "Stale or mismatched " + k)
     name = "fit.json" if movie(p) else ("visual.json" if master(p) else "request.json")
+    if navigation(p):
+        name = "navigation.json"
     spec = engine.read(p / name)
-    artist = spec.get("artist") or spec.get("art", {}).get("artist")
+    artist = (
+        spec["source"]["artist"] if navigation(p)
+        else spec.get("artist") or spec.get("art", {}).get("artist")
+    )
     check(realism.text(artist), "Record the actual author before requesting review")
     check(
         realism.text(report["reviewer"])
@@ -166,7 +186,9 @@ def assess(p, report):
 def review_status(p, stamp):
     """Show the recorded outcome and repair path without changing release state."""
     if stamp["stage"] == "rejected":
-        record = p / ("assessment.json" if master(p) or movie(p) else "review.json")
+        record = p / (
+            "assessment.json" if master(p) or movie(p) or navigation(p) else "review.json"
+        )
         if not record.is_file():
             return stamp
         decision = engine.read(record)
@@ -177,6 +199,8 @@ def review_status(p, stamp):
             action = "Correct the findings. Render a new directory with --previous " + str(p)
         elif movie(p):
             action = "Revise the source of the defect, rerender and submit a fresh replay."
+        elif navigation(p):
+            action = "Correct the findings and run navigation build in a new directory."
         else:
             action = "Correct the findings, rebuild and review a new scene."
         return dict(stamp, issues=problems or [decision.get("note", "Review rejected")], next=action)
@@ -186,6 +210,8 @@ def review_status(p, stamp):
 
 
 def endpoint(p):
+    if navigation(p):
+        return "scene"
     return "replay" if movie(p) else "visual"
 
 
@@ -244,13 +270,16 @@ def verify(p):
         data["decision"] == "accept" and result["passed"] and result == data["quality"],
         "Invalid master assessment",
     )
-    return {
+    result = {
         "through": endpoint(p),
         "sft_eligible": False,
         "visual": result,
         "physics_verified": False,
         "task_verified": False,
     }
+    if navigation(p):
+        result.update(simulator="habitat", navigation_verified=True)
+    return result
 
 
 def bind(req, folder):

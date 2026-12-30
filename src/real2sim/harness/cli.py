@@ -114,6 +114,7 @@ def register(sub):
     route.add_argument("--input-mode", choices=["prompt", "demonstration"], default="prompt")
     route.add_argument("--reference", choices=["text", "photos", "posed"])
     route.add_argument("--planner", choices=["curobo", "gpt"])
+    route.add_argument("--simulator", choices=["isaac", "habitat"], default="isaac")
     route.add_argument("mode", choices=["create", "adapt", "batch"])
     route.add_argument("through", choices=["visual", "scene", "trajectory", "dataset"])
     for op in ["plan", "build", "status", "review", "verify"]:
@@ -249,7 +250,10 @@ def execute(a):
     elif op == "tools":
         result = tools.catalog()
     elif op == "route":
-        result = tools.route(a.mode, a.through, a.planner, a.reference, input_mode=a.input_mode)
+        result = tools.route(
+            a.mode, a.through, a.planner, a.reference,
+            input_mode=a.input_mode, simulator=a.simulator,
+        )
     else:
         if op == "verify" and str(a.source).startswith("library:"):
             from .library import scene
@@ -259,7 +263,9 @@ def execute(a):
             p = a.source.resolve(strict=True)
         from . import visual
 
-        if op in ("review", "verify") and (visual.master(p) or visual.movie(p)):
+        if op in ("review", "verify") and (
+            visual.master(p) or visual.movie(p) or visual.navigation(p)
+        ):
             if op == "review":
                 result = visual.sign(p, a.decision, a.note, a.critique)
             else:

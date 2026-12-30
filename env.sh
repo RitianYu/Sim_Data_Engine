@@ -14,7 +14,7 @@ _r2s_load_profile() {
             key=${line%%=*}
             value=${line#*=}
             case "$key" in
-                SIM_PY|BLENDER|R2S_X5_ASSETS|REAL2SIM_ASSETS|R2S_DATA|R2S_BUNDLE|R2S_CACHE_DIR|ISAAC_CACHE|R2S_PROCESSOR_PY|R2S_CHECKPOINT)
+                SIM_PY|BLENDER|R2S_X5_ASSETS|REAL2SIM_ASSETS|R2S_DATA|R2S_BUNDLE|R2S_CACHE_DIR|ISAAC_CACHE|R2S_PROCESSOR_PY|R2S_CHECKPOINT|R2S_HABITAT_PY)
                     case "$value" in /*) ;; *) echo "$key requires an absolute path" >&2; return 2 ;; esac ;;
                 R2S_SIM_REL|R2S_LAB_REL|R2S_DOJO_REL)
                     case "$value" in ''|/*|..|../*|*/../*|*/..) echo "Unsafe runtime path for $key" >&2; return 2 ;; esac ;;

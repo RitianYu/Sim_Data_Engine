@@ -56,6 +56,8 @@ export SIM_PY="$CONDA_PREFIX/bin/python"
 
 Configure [local paths](configs/environment.example.env) for Blender and the camera runtime before rendering. Robot tasks also require Isaac Sim and the X5 assets. The [installation guide](docs/installation.md) and [more examples](docs/usage.md) are in Chinese.
 
+For indoor navigation, an approved Blender room can also be exported as a Habitat-Sim scene with a NavMesh, configurable agent and native RGB inspection. Start with `./r2s.sh agent route create scene --simulator habitat`. See the [Habitat navigation guide](docs/navigation.md).
+
 ## Acknowledgments
 
 Thanks to the team behind [Visual Turing Test](https://github.com/wenhaochai/visual-turing-test).
