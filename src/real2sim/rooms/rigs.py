@@ -1,4 +1,4 @@
-"""Derive two fixed-base work orders from measured, reviewed room supports."""
+"""Derive fixed-base work orders from measured, reviewed room supports."""
 
 import re
 
@@ -150,20 +150,83 @@ def rigs(capture, blend, stations, out, paper=None):
     spec = engine.read(stations)
     if set(spec) != {"A", "B"}:
         raise ValueError("Provide two separately measured stations A and B")
-    orders = {side: layout(**spec[side]) for side in ("A", "B")}
-    if np.allclose(
-        orders["A"][1]["foot_m"][:2], orders["B"][1]["foot_m"][:2], atol=0.01
+    return orders_for_sites(
+        info["source"]["video_id"], blend, spec, out, paper, capture=capture
+    )
+
+
+def appearance(fields):
+    """Optional USD-only adjustments to the authored look, never to physics or cameras."""
+    if not isinstance(fields, dict):
+        raise TypeError("Expected named surfaces")
+    result = {}
+    for name, setting in fields.items():
+        if (
+            not isinstance(name, str)
+            or not name.strip()
+            or not isinstance(setting, dict)
+            or not setting
+            or set(setting) - {"uv", "diffuse_gain", "contrast"}
+        ):
+            raise ValueError("Invalid named surface overrides")
+        for key, values in setting.items():
+            size = 4 if key == "uv" else 3
+            if (
+                not isinstance(values, list)
+                or len(values) != size
+                or any(
+                    type(x) not in (float, int) or not np.isfinite(x) for x in values
+                )
+            ):
+                raise ValueError("Invalid UV or linear colour correction")
+            if key == "uv":
+                u, v, w, h = values
+                if min(u, v) < 0 or min(w, h) <= 0 or u + w > 1 or v + h > 1:
+                    raise ValueError("UV window outside texture")
+            elif min(values) <= 0 or max(values) > 4:
+                raise ValueError("Invalid diffuse scale")
+        result[name] = setting
+    return result
+
+
+def orders_for_sites(room, blend, spec, out, paper=None, *, capture=None, master=None):
+    if not spec or any(
+        not re.fullmatch("[A-Za-z][A-Za-z0-9_]*", name) for name in spec
     ):
-        raise ValueError("Provide distinct fixed X5 locations")
+        raise ValueError("Name every measured site")
+    orders = {}
+    for side, settings in spec.items():
+        fields = dict(settings)
+        poses = fields.pop("inspection_poses", None)
+        lights = fields.pop("lighting", None)
+        materials = appearance(fields.pop("surfaces", {}))
+        ticket, cfg = layout(**fields)
+        if materials:
+            cfg["surfaces"] = materials
+        if poses is not None:
+            ticket["inspection_poses"] = poses
+        if lights is not None:
+            ticket["lighting"] = lights
+        if any(
+            np.allclose(prev["foot_m"][:2], cfg["foot_m"][:2], atol=0.01)
+            for _, prev in orders.values()
+        ):
+            raise ValueError("Provide distinct fixed X5 locations")
+        orders[side] = (ticket, cfg)
     out.mkdir(parents=True)
-    verify_room(capture, blend, out / "geometry")
+    if capture is not None:
+        verify_room(capture, blend, out / "geometry")
     labels(out, {k for t, _ in orders.values() for k in t["objects"]}, paper)
     engine.write(out / "stations.json", spec)
     script = (engine.BASE / "backends/blender/room_layer.py").read_text()
     for side, (ticket, cfg) in orders.items():
         folder = out / side
         folder.mkdir()
-        room = info["source"]["video_id"]
+        if master:
+            ticket["master"] = str(master)
+            ticket["prompt"] = (
+                engine.read(master / "visual.json")["prompt"] + " · X5 " + side
+            )
         ticket["id"] = "r" + re.sub("[^a-zA-Z0-9_]", "_", room) + "_" + side.lower()
         cfg.update(project=str(out), source=str(blend), video_id=room)
         engine.write(folder / "intent.json", ticket)

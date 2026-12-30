@@ -20,7 +20,7 @@ design.json. Record the floor prior and mark inferred surroundings explicitly.
 ## Camera and contents
 Use authoring.json and contact.jpg. Inspect every full-resolution photo.
 For each view list foreground, work surfaces, middle distance and background.
-Preserve measured K and pose. Use boxes and the sparse samples for measurement
+Preserve measured K and pose where supplied. Use boxes and sparse samples for measurement
 only. Check walls, trim, openings, handles, seams, bevels and support contacts.
 Match real texture scale, wear, fabric folds, wood direction, glazing and metals.
 Recreate artwork independently. Inspect reflections and backgrounds from above.
@@ -28,7 +28,7 @@ Recreate artwork independently. Inspect reflections and backgrounds from above.
 ## Must be there
 Write observable requirements with view keys in must_have before detailing.
 Reject the room for any missing requirement. Compare the weakest view and
-adjacent views at full frame and enlarged. Inspect depth errors, fix geometry,
+adjacent views at full frame and enlarged. Inspect available depth errors, fix geometry,
 then materials and light. Repeat with draft renders. Check unseen wide and
 detail cameras. Never hide defects in shadow, grain, defocus or overexposure.
 
@@ -39,7 +39,7 @@ the input, camera cards, image synthesis or local pixel patches. Use original
 geometry and document permitted PBR sources, licensing and scale. Retain the
 author script, editable packed .blend, design, material records and NOTES.md
 describing assumptions, remaining tells and iterations. Keep an intact master.
-Derive two independent fixed X5 layouts only after freezing it. Document moved
+Derive the requested fixed X5 layouts only after sign-off. Document moved
 items and check base clearance, support, individual props and all robot views.
 
 Adapted from Visual Turing Test image rules for posed reference views, PBR

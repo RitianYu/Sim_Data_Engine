@@ -13,7 +13,8 @@ source env.sh
 mkdir -p exp_output
 RUN=$(mktemp -d "$PWD/exp_output/rooms-XXXXXXXX")
 ./r2s.sh scan ingest "$MANIFEST" "$RUN/capture"
-./r2s.sh scan brief "$RUN/capture" "$RUN/author"
+# 准备 posed.json，capture 字段指向同目录的 capture
+./r2s.sh agent brief --request "$RUN/posed.json" --output "$RUN/author"
 ```
 
 MANIFEST 指向 JSON，见[两张图的最小样例](../examples/rooms/views.json)。示例为 1280 × 960 平行相机，向右平移 0.30 m。使用时替换成自己的标定和图片，图片路径相对于清单，必须在同一目录树内。示例不含照片。
@@ -27,7 +28,7 @@ MANIFEST 指向 JSON，见[两张图的最小样例](../examples/rooms/views.jso
 | 可选 `frames[].depth` | 部分或所有机位均可提供。和 RGB 同分辨率、配准的 16 位 PNG，表示相机轴向 Z。使用深度时在顶层写明 `depth_unit_m`，毫米为 0.001。0 和 65535 表示无效。转换成毫米后保留 50 到 65535 之间的值，至少 10% 有效。 |
 | 可选元信息 | 顶层 `dataset`、`visit_id`、`video_id` 和逐帧 `key` 用简短英文或数字标识。缺省键从 `view_0000` 开始。 |
 
-两张输入都用于制作。三张起默认留出最后一张，也可用 `scan ingest ... --check-key KEY` 指定。只把 `author` 里的资料交给作者。若作者已见全部照片，使用 `scan brief ... --seen-all`，避免将已见视角计作独立验证。留出是一项工作约定，原始输入仍保留在本机。
+两张输入都用于制作。三张起默认留出最后一张，也可用 `scan ingest ... --check-key KEY` 指定。只把 `author` 里的资料交给作者。若作者已见全部照片，使用 在请求中设置 `seen_all` 为 true，避免将已见视角计作独立验证。留出是一项工作约定，原始输入仍保留在本机。
 
 ### 没有深度时如何量尺寸
 
@@ -54,7 +55,8 @@ VIDEO=$("$SIM_PY" -c 'import sys,json; print(json.load(open(sys.argv[1]))["scene
 ./r2s.sh scan pack "$RAW" "$ARCHIVES" --selection "$SELECT" --video "$VIDEO" --frames 20
 ./r2s.sh scan prepare "$SELECT" "$ARCHIVES" "$RUN/capture" --video "$VIDEO"
 ./r2s.sh scan stations "$RUN/capture" "$RUN/stations.json" --expand-with "$ARCHIVES"
-./r2s.sh scan brief "$RUN/capture" "$RUN/author"
+# 准备 posed.json，capture 字段指向同目录的 capture
+./r2s.sh agent brief --request "$RUN/posed.json" --output "$RUN/author"
 ```
 
 catalog 根据元数据和家具框建立候选表。select 按 visit 去重和粗筛，候选仍需目检清晰度、房间边界、相机覆盖、可操作空间和多工位可能性。pack 仅封装轨迹、物体标注、配对帧和来源记录。每个视频使用独立的 VIDEO.zip。旧压缩包中的其他内容不会进入场景。
@@ -72,13 +74,14 @@ prepare 可追加 `--keys KEY1 KEY2 KEY3 ...` 限定同一房间的帧，至少�
 
 ```bash
 D="$RUN/author/design.json"
-./r2s.sh scan render "$RUN/capture" "$BLEND" "$RUN/draft" --design "$D" --draft --gpu 0
+./r2s.sh agent render "$RUN/author" "$RUN/draft.blend" --author "$RUN/draft.py" --design "$D" --draft --output "$RUN/draft" --gpu 0
 # 独立检查时也会测量留出帧。需要独立复核时等冻结后再查看结果。
 ./r2s.sh scan check "$RUN/capture" "$BLEND" "$RUN/measurement"
-./r2s.sh scan render "$RUN/capture" "$BLEND" "$RUN/final" --design "$D" --gpu 0
+# 修订设计清单的 revision，并用修订版作者脚本生成 BLEND
+./r2s.sh agent render "$RUN/author" "$BLEND" --author "$RUN/final.py" --design "$D" --previous "$RUN/draft" --output "$RUN/final" --gpu 0
 ```
 
-草稿可追加 `--views KEY ...`，默认不展示留出图。正式渲染同时冻结内嵌贴图的 `room.blend`，执行全机位检查。检查和渲染需 Blender，渲染另需安装手册中的 Luminis 环境提供 OpenCV。指定 GPU 需要 CUDA，省略 GPU 使用 CPU。草稿 768 像素宽、16 采样，正式 Cycles 2160 像素宽、最高 288 采样、16 次反弹。处理线性 BGR 后按原图比例输出 1536 像素宽图像。
+草稿默认不展示留出图。正式渲染同时冻结内嵌贴图的 `room.blend`，执行全机位检查。检查和渲染需 Blender，渲染另需安装手册中的 Luminis 环境提供 OpenCV。指定 GPU 需要 CUDA，省略 GPU 使用 CPU。草稿 768 像素宽、16 采样，正式 Cycles 2160 像素宽、最高 288 采样、16 次反弹。处理线性 BGR 后按原图比例输出 1536 像素宽图像。
 
 - `review.html` 是离线单文件。实拍和渲染使用同尺寸、同一套 JPEG 质量 94、4:4:4 编码。支持切换机位、放大、随机左右盲看、颜色差异和可用的深度热图。分享前确认实拍的授权。
 - `geometry/audit.json` 记录工程、贴图和光学投影自检。深度可用时逐 12 像素用 BVH 求交，`metrics.json` 给出覆盖率、重叠区中位绝对误差、P90 和小于 5 cm 的比例。投影误差超过 0.5 px 或已提供深度但重叠不足 100 点会中止。无深度机位标记为 `calibration_only`。
@@ -86,11 +89,13 @@ D="$RUN/author/design.json"
 
 ## 从一个母场景派生两个 X5 工位
 
+先按[统一验收流程](harness.md#基准场景逐项对照)对 final 做独立签收，再派生工位。可只选一个实测工位。派生后逐站审阅 Isaac 传感器图像，再 verify --baseline。
+
 按独立工程实测填写[双工位样例](../examples/rooms/stations.json)。A、B 各自定义一个固定基座。用母场景局部 XY 指定桌面中心 `center_m` 和从支撑面指向机器人的外法向 `outward`。尺寸依次为宽、深，`floor_m` 是地面 Z，`height_m` 是桌面离地高度。厚度、横向偏移 `offset_m` 和目标纵向调整 `shift_m` 单位均为米。柜体用 `cabinet`，默认四腿桌。`remove` 按不区分大小写的对象或父级名称前缀移除干扰物。`open_sightline` 默认关闭，打开时仅在派生副本中移除上方和支架后遮挡诊断视线的物体，查看建模日志中的 INSPECTION_OPENINGS 记录。吊柜等真实遮挡可能挡住辅助俯视图，必须查看头部与两腕原图。
 
 ```bash
 ./r2s.sh agent doctor
-./r2s.sh scan rigs "$RUN/capture" "$RUN/final/room.blend" "$SITES" "$RUN/rigs"
+./r2s.sh agent rigs "$RUN/final" "$SITES" --output "$RUN/rigs"
 for SIDE in A B; do
     ORDER="$RUN/rigs/$SIDE/intent.json"
     ./r2s.sh agent plan "$ORDER"
@@ -100,4 +105,4 @@ done
 
 SITES 为手工核对过的双工位文件，与自动候选 stations.json 格式不同。每处任选三种独立物件，见[物件尺寸与质量](../src/real2sim/rooms/products.py)。支持 `--paper` 指定有许可的纸张纹理。脚本把母场景转到 X5 坐标系，在机器人派生版中将曲线和字体转为网格。碰撞近似仅覆盖工装与操作物，房间其余部分作为视觉环境。复核净空、静置、遮挡及预抓与接触姿态。静置通过仍需独立审图，抓放需另做[动作验证](grasp.md)。
 
-使用 ARKitScenes 自动候选和自定义物件时，可另走 `scan intent "$RUN/capture" "$RUN/stations.json" "$RUN/order" --station 0 --world "$WORLD_PY"`。先解决座椅调整，再用受信任的脚本根据 `world_from_capture`、`recipe` 和每个物件的 `prop` 属性构造独立几何。详见[场景工单](harness.md)。
+使用 ARKitScenes 自动候选和自定义物件时，可单独调试 `scan intent "$RUN/capture" "$RUN/stations.json" "$RUN/order" --station 0 --world "$WORLD_PY"`。先解决座椅调整，再用受信任的脚本根据 `world_from_capture`、`recipe` 和每个物件的 `prop` 属性构造独立几何。详见[场景工单](harness.md)。

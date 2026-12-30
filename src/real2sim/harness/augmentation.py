@@ -1,12 +1,13 @@
 """Fan out a signed Pick fixture into separately auditable scene requests."""
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import json
 
 from real2sim.engine import OUTPUT, read, write
 from real2sim.scenes.sampling import sample
 from real2sim.schemas.scene import check
+
 from . import library, workflow
 
 
@@ -57,16 +58,17 @@ def run(base, output, count, seed, relations, gpus, disks=None):
     ):
         folder = output / f"v{index:03}"
         folder.mkdir()
+        req.setdefault("artist", "real2sim.scenes.variation")
         path = folder / "intent.json"
         write(path, req)
         workflow.resolve(path)
         jobs.append(path)
-    report = dict(
-        base=base,
-        seed=seed,
-        count=count,
-        requests=[str(x.relative_to(output)) for x in jobs],
-    )
+    report = {
+        "base": base,
+        "seed": seed,
+        "count": count,
+        "requests": [str(x.relative_to(output)) for x in jobs],
+    }
     write(output / "plan.json", report)
     if gpus is None:
         return report
@@ -76,11 +78,12 @@ def run(base, output, count, seed, relations, gpus, disks=None):
             folder = path.parent
             try:
                 workflow.build(path, folder / "scene_run", gpu)
-                row = dict(
-                    gpu=gpu, stage=read(folder / "scene_run/status.json")["stage"]
-                )
-            except Exception as exc:
-                row = dict(gpu=gpu, stage="error", reason=str(exc))
+                row = {
+                    "gpu": gpu,
+                    "stage": read(folder / "scene_run/status.json")["stage"],
+                }
+            except Exception as exc:  # noqa: BLE001 - preserve a failure record for each queued scene
+                row = {"gpu": gpu, "stage": "error", "reason": str(exc)}
             write(folder / "result.json", row)
             print(folder.name, row, flush=True)
 

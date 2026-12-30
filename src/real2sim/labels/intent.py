@@ -86,9 +86,9 @@ def score(notes, command):
     )
 
 
-def intent_packet(root, i, notes=None, *, task=None):
+def intent_packet(root, i, notes=None, *, task=None, dense=None):
     messages = observation_packet(
-        root, i, PREDICT if notes is None else RECONCILE, task=task
+        root, i, PREDICT if notes is None else RECONCILE, task=task, dense=dense
     )
     if notes is not None:
         validate(notes, "predict")
@@ -120,6 +120,8 @@ def predictions(idx):
         and prior["source"] == idx["source"]
         and prior.get("instruction") == idx.get("instruction")
         and prior.get("episode_id") == idx.get("episode_id")
+        and prior.get("dense") == idx.get("dense")
+        and prior.get("dense_manifest") == idx.get("dense_manifest")
         and prior.get("numeric_review") == idx.get("numeric_review")
         and digest(read(ref / "seal.json")) == idx["prediction_seal"],
         "wrong prediction source",
@@ -186,16 +188,19 @@ def reconcile(prior, out):
     """The sealed predictor determines the source. The caller cannot substitute a run."""
     idx, _ = frozen(prior)
     check(idx.get("policy") == "predict", "expected sealed independent predictions")
+    from .rendered import bound
+
     prepare_expert(
         Path(idx["source"]),
-        out,
-        prior,
+        dense=bound(idx),
+        out=out,
+        prior=prior,
         task=idx.get("instruction"),
         episode_id=idx.get("episode_id"),
     )
 
 
-def prepare_expert(folder, out, prior=None, *, task=None, episode_id=None):
+def prepare_expert(folder, out, prior=None, *, task=None, episode_id=None, dense=None):
     folder = folder.resolve()
     root = folder / "run"
     replay = verify(root, folder / "replay")
@@ -204,6 +209,11 @@ def prepare_expert(folder, out, prior=None, *, task=None, episode_id=None):
         "verified expert only",
     )
     idx = dict(source=str(folder), mode="expert", policy="predict", inputs=[])
+    from .rendered import bind, selected
+
+    if dense is None and prior is None:
+        dense = selected(folder)
+    dense = bind(idx, dense, replay["turns"])
     if episode_id is not None:
         check(
             re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}", episode_id), "episode ID"
@@ -227,7 +237,9 @@ def prepare_expert(folder, out, prior=None, *, task=None, episode_id=None):
     out.mkdir(parents=True)
     comparisons = []
     for i in range(replay["turns"]):
-        packet = intent_packet(root, i, None if rows is None else rows[i], task=task)
+        packet = intent_packet(
+            root, i, None if rows is None else rows[i], task=task, dense=dense
+        )
         write(out / f"packets/{i:04}.json", packet, exclusive=True)
         idx["inputs"].append(digest(packet))
         if rows is not None:

@@ -1,3 +1,4 @@
 Wenhao Chai et al. Visual Turing Test. https://huggingface.co/datasets/wchai/visual-turing-test/blob/main/submissions/gpt-astra-6.3/img3_table.tar.zst
 MIT as stated in dataset README. The copyright notice from the associated GitHub distribution is included as LICENSE.
-Based on submission/camera.py. Only change: choose the output height from the input aspect ratio (unchanged for 4:3). Run with the dataset submission render.py convention of float32 scene-linear BGR with upper-left origin. No source imagery is incorporated.
+Based on submission/camera.py. Static CLI: choose the output height from the input aspect ratio (unchanged for 4:3). Run with the dataset submission render.py convention of float32 scene-linear BGR with upper-left origin. No source imagery is incorporated.
+Real2Sim also exposes the same sensor model as a callable. The X5 trajectory mode uses a per-frame seed, retains the calibrated pixel grid and bypasses chromatic displacement, lens warping and upscaling.

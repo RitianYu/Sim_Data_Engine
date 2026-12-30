@@ -8,8 +8,21 @@ from unittest.mock import patch
 
 from PIL import Image
 
+from real2sim.assets.factory import checksum
 from real2sim.engine import REPO, read, write
-from real2sim.harness import realism, workflow
+from real2sim.harness import historical, realism, workflow
+
+
+def old_form(p):
+    req = read(p / "request.json")
+    return {
+        "views": {
+            v: {"sha256": checksum(p / "preview" / (v + ".png"))}
+            for v in realism.review_views(p)
+        },
+        "blockers": [],
+        "baseline": {key: {} for key in realism.subjects(p, req)},
+    }
 
 
 class BaselineReview(unittest.TestCase):
@@ -40,11 +53,11 @@ class BaselineReview(unittest.TestCase):
             file = p / "preview" / (name + ".png")
             file.parent.mkdir(parents=True, exist_ok=True)
             Image.new("RGB", (10, 10), (i, 0, 0)).save(file)
-        self.form = realism.form(p)
+        self.form = old_form(p)
         self.form.update(
             reviewer="other",
             limitations="fixture",
-            scores=dict.fromkeys(realism.WEIGHTS, 8.5),
+            scores=dict.fromkeys(historical.WEIGHTS, 8.5),
         )
         for name, item in self.form["views"].items():
             item["finding"] = name + " checked"
@@ -58,8 +71,8 @@ class BaselineReview(unittest.TestCase):
             )
 
     def assess(self, report):
-        quality = realism.critique(self.p, report)
-        return realism.baseline(self.p, report, quality["points"])
+        quality = historical.critique(self.p, report)
+        return historical.baseline(self.p, report, quality["points"])
 
     def test_shared_and_stacked_supports(self):
         self.assertEqual(self.assess(self.form), {"passed": True, "reasons": []})
@@ -70,7 +83,7 @@ class BaselineReview(unittest.TestCase):
         for key, layer in (("block", "desk"), ("bin_tray", "upper")):
             self.req["objects"][key]["panel"] = layer
         write(self.p / "request.json", self.req)
-        self.assertIn("support/upper", realism.form(self.p)["baseline"])
+        self.assertIn("support/upper", old_form(self.p)["baseline"])
         with self.assertRaisesRegex(ValueError, "every subject"):
             self.assess(self.form)
 
@@ -107,8 +120,8 @@ class BaselineReview(unittest.TestCase):
             f["baseline"][key].update(change)
             self.assertFalse(self.assess(f)["passed"])
         for scores in (
-            dict.fromkeys(realism.WEIGHTS, 8),
-            dict(dict.fromkeys(realism.WEIGHTS, 10), materials=7),
+            dict.fromkeys(historical.WEIGHTS, 8),
+            dict(dict.fromkeys(historical.WEIGHTS, 10), materials=7),
         ):
             self.assertFalse(self.assess(dict(self.form, scores=scores))["passed"])
         self.assertFalse(self.assess(dict(self.form, blockers=["floating"]))["passed"])
@@ -128,7 +141,26 @@ class BaselineReview(unittest.TestCase):
                 if not complete:
                     report.pop("baseline")
                 write(p / "form.json", report)
-                result = workflow.review(p, "accept", "signed test", p / "form.json")
+                with self.assertRaisesRegex(ValueError, "current visual standard"):
+                    workflow.review(p, "accept", "no resubmission", p / "form.json")
+                write(
+                    p / "review.json",
+                    {
+                        "decision": "accept",
+                        "quality": historical.critique(p, report),
+                        "critique": report,
+                    },
+                )
+                write(p / "status.json", {"stage": "scene"})
+                write(
+                    p / "release.json",
+                    {
+                        "through": "scene",
+                        "files": workflow.digest(p, ["checks.json", "review.json"]),
+                        "peak_mm": row["peak_mm"],
+                    },
+                )
+                result = workflow.verify(p)
                 self.assertEqual(result["baseline"]["passed"], complete)
                 if not complete:
                     with self.assertRaisesRegex(

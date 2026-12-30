@@ -17,6 +17,8 @@ base=$(mktemp -d "$PWD/exp_output/operation-XXXXXXXX") || exit 1
 ./r2s.sh agent verify "$base/order"
 ```
 
+新工单选中候选后自动按[三路轨迹渲染](trajectory-rendering.md)生成 `order/rgb`。默认使用 Blender，可在 build 命令追加 `--renderer isaac`。按 `agent verify` 的整单结果交付。仅查看 `batch` 的通过数无法确认画面齐全。
+
 先检查 GPU 占用。每一对依次为物理与渲染 GPU，只有一对时串行运行。原始命令和环境记录需保留在新目录。外层监控读取 status.json、history.jsonl、batch/vNN/status.json、run.log、replay.log 和 verify.log。进程失败时读最早的异常。避免在同一目录重试。
 
 [示例工单](../examples/trajectory.json) 中的 scene 可使用 `library:pick100_S011`、工单相对路径或绝对路径。示例取 `feed` 已验证的右臂局部抓姿，`stored_grasp: 0` 仅配合候选 0 使用。新布局需重新规划和实测。见[正式库](library.md)。prompt 记录原始需求，规划器根据 operation 执行，CLI 不自行推断自然语言。count 为需要的轨迹数，variants 是可复现的候选编号，缺省时从 0 开始分配，要求多条时额外尝试一个。limit 默认上限 21 步。每张工单执行一种抓取策略。切换策略时使用新工单，需合并比较时分配不同编号，保留相同初态、任务和预算。

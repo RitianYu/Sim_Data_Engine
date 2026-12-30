@@ -5,7 +5,7 @@ from .protocol import messages, public_task, task_text
 from .session import observation
 
 
-def prefix(root, index, *, task=None):
+def prefix(root, index, *, task=None, observe=None):
     cfg = read(root / "session.json")
     cursor = read(root / "cursor.json")
     if (
@@ -22,7 +22,10 @@ def prefix(root, index, *, task=None):
         dict(action=read(turn(root, i) / "decision.json")["action"])
         for i in range(index)
     ]
-    seen = [observation(turn(root, i)) for i in range(index + 1)]
+    seen = [
+        observation(turn(root, i)) if observe is None else observe(root, i)
+        for i in range(index + 1)
+    ]
     return messages(
         cfg["task"],
         seen,

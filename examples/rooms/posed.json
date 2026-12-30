@@ -1,0 +1,9 @@
+{
+  "id": "kitchen",
+  "artist": "room-author",
+  "prompt": "还原实拍中的餐厨间和条纹餐椅。",
+  "capture": "capture",
+  "seen_all": false,
+  "source": "private calibrated RGB",
+  "license": "private evaluation"
+}

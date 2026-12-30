@@ -201,6 +201,71 @@ for mat in b.data.materials:
             and not node.inputs["Alpha"].is_linked
         ):
             node.inputs["Alpha"].default_value = 0.43
+        # Thin fabric commonly mixes diffuse and translucent BSDFs in Cycles.
+        # Reproduce partial transmission with PreviewSurface coverage.
+        for mix in list(mat.node_tree.nodes):
+            if mix.type != "MIX_SHADER" or mix.inputs[0].is_linked:
+                continue
+            branches = [
+                port.links[0].from_node if port.is_linked else None
+                for port in list(mix.inputs)[1:]
+            ]
+            if node not in branches or not any(
+                x and x.type == "BSDF_TRANSLUCENT" for x in branches
+            ):
+                continue
+            fraction = mix.inputs[0].default_value
+            if branches[0] != node:
+                fraction = 1 - fraction
+            for edge in list(mix.outputs[0].links):
+                if edge.to_node.type == "OUTPUT_MATERIAL":
+                    node.inputs["Alpha"].default_value = 1 - 0.82 * fraction
+                    node.inputs["Transmission Weight"].default_value = fraction
+                    mat.node_tree.links.new(node.outputs[0], edge.to_socket)
+
+# Preserve authored colour corrections that USD PreviewSurface cannot express.
+# Only an explicitly selected material can have a new map. Never modify the
+# original image or change the UV of another surface sharing its mesh.
+for name, settings in cfg.get("surfaces", {}).items():
+    mat = b.data.materials[name]
+    if "uv" in settings:
+        x, y, w, h = settings["uv"]
+        for ob in scene.objects:
+            if ob.type != "MESH" or mat.name not in ob.data.materials:
+                continue
+            if ob.data.users > 1:
+                ob.data = ob.data.copy()
+            uv = ob.data.uv_layers.active.data
+            for poly in ob.data.polygons:
+                if ob.data.materials[poly.material_index] != mat:
+                    continue
+                for i in poly.loop_indices:
+                    u, v = uv[i].uv
+                    uv[i].uv = (x + w * u, y + h * v)
+    if "diffuse_gain" in settings or "contrast" in settings:
+        shader = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        tex = shader.inputs["Base Color"].links[0].from_node
+        source = tex.image
+        pixels = np.empty(len(source.pixels), dtype=np.float32)
+        source.pixels.foreach_get(pixels)
+        rgb = pixels.reshape((-1, 4))[:, :3]
+        mean = rgb.mean(axis=0, dtype=np.float64)
+        rgb[:] = np.clip(
+            (mean + (rgb - mean) * settings.get("contrast", [1] * 3))
+            * settings.get("diffuse_gain", [1] * 3),
+            0,
+            1,
+        )
+        duplicate = b.data.images.new(
+            "Preview_" + source.name,
+            width=source.size[0],
+            height=source.size[1],
+            alpha=False,
+        )
+        duplicate.pixels.foreach_set(pixels)
+        duplicate.update()
+        duplicate.pack()
+        tex.image = duplicate
 brass = paint("Brass edge", (0.53, 0.34, 0.135), 0.27, 0.86)
 tin = paint("Tinplate", (0.54, 0.53, 0.49), 0.225, 0.91)
 dark = paint("Blue black", (0.022, 0.028, 0.027), 0.28, 0.3)
@@ -227,6 +292,16 @@ for key, d in recipe["objects"].items():
             key,
             0.0008,
         )
+        # Printed tuck top. Reuse the matching panel artwork inside the stock rim.
+        x, y, z = w * 0.425, dep * 0.36, H - 0.000015
+        new(
+            key + " top print",
+            [(-x, -y, z), (x, -y, z), (x, y, z), (-x, y, z)],
+            [(0, 1, 2, 3)],
+            lab,
+            key,
+            [[(0.045, 0.233), (0.955, 0.233), (0.955, 0.842), (0.045, 0.842)]],
+        )
         for side in (-1, 1):
             x = w / 2 - 0.00062
             y = dep / 2
@@ -243,11 +318,11 @@ for key, d in recipe["objects"].items():
                 [(3, 2, 1, 0)],
                 lab,
                 key,
-                [[(1, 1), (0, 1), (0, 0), (1, 0)]],
+                [[(1, 0), (0, 0), (0, 1), (1, 1)]],
             )
             box(
                 key + " dust flap",
-                (0, 0, side * (H - 0.00017)),
+                (0, 0, side * (H - 0.00020)),
                 (w - 0.0011, dep - 0.0012, 0.00034),
                 base,
                 key,

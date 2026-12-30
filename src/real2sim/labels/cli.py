@@ -15,7 +15,9 @@ def register(sub):
     location = ops.add_parser(
         "reserve", help="Reserve a new task-specific SFT directory under R2S_DATA"
     )
-    location.add_argument("--task", required=True, help="Task directory, e.g. General_Pick")
+    location.add_argument(
+        "--task", required=True, help="Task directory, e.g. General_Pick"
+    )
     location.add_argument("--name", help="Exact release name. Default is the next vN.")
     first = ops.add_parser(
         "prepare",
@@ -23,6 +25,11 @@ def register(sub):
     )
     first.add_argument("folder", type=Path)
     first.add_argument("--source", type=Path, required=True)
+    first.add_argument(
+        "--dense",
+        type=Path,
+        help="Verified episode RGB for offline experts (auto for new orders)",
+    )
     second = ops.add_parser(
         "reconcile",
         help="Annotate expert actions after sealing every independent prediction",
@@ -121,7 +128,7 @@ def execute(a):
     if op == "verify":
         print(json.dumps(export.audit(folder)))
     if op == "prepare":
-        step = author.prepare(a.source, folder)
+        step = author.prepare(a.source, folder, dense=a.dense)
         print(
             json.dumps(dict(step=step, next="submit" if step == "predict" else "seal"))
         )

@@ -80,7 +80,10 @@ def resolve_request(req, parent):
     }
 
 
-def build(source, root, gpus):
+def build(source, root, gpus, *, renderer="blender"):
+    from . import film
+
+    require(renderer in film.RENDERERS, "unknown trajectory renderer")
     require(
         OUTPUT in root.parents and gpus, "use new exp_output folder and --gpus pairs"
     )
@@ -115,14 +118,16 @@ def build(source, root, gpus):
     if not result["totals"]["complete"]:
         status(root, "shortfall", totals=result["totals"])
         raise ValueError("insufficient verified paths")
-    release = receipt(result)
+    release = receipt(result, renderer)
     write(root / "trajectory.json", release, exclusive=True)
-    status(root, "trajectory", selected=result["selected"])
+    status(root, "trajectory", selected=result["selected"], renderer=renderer)
+    release["rgb"] = film.render(root, root / "rgb", gpus[1::2], renderer)
     return release
 
 
-def receipt(result):
+def receipt(result, renderer=None):
     return {
+        **({"renderer": renderer} if renderer else {}),
         "through": "trajectory",
         "scene": result["scene"],
         "objective": result["objective"],
@@ -132,8 +137,10 @@ def receipt(result):
     }
 
 
-def verify(root):
-    require(read(root / "status.json")["stage"] == "trajectory", "not released")
+def verify(root, *, physics_only=False):
+    progress = read(root / "status.json")
+    require(progress["stage"] == "trajectory", "not released")
+    renderer = progress.get("renderer")
     req = read(root / "request.json")
     original = read(root / "intent.json")
     require(resolve_request(original, root) == req, "request changed")
@@ -149,7 +156,12 @@ def verify(root):
     require(
         result == read(root / "selection.json")
         and result["totals"]["complete"]
-        and receipt(result) == read(root / "trajectory.json"),
+        and receipt(result, renderer) == read(root / "trajectory.json"),
         "changed trajectory selection",
     )
-    return receipt(result)
+    release = receipt(result, renderer)
+    if renderer and not physics_only:
+        from . import film
+
+        release["rgb"] = film.verify(root / "rgb", order=root, release=release)
+    return release

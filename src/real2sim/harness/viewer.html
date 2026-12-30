@@ -47,20 +47,24 @@ function show(){
   const [,pose,cam]=k.split(':')
   views[k]=pose+' · '+baseViews[cam]
  }
+ for(const k of Object.keys(s.master_views||{})){
+  const id=k.slice(7)
+  views[k]='Cycles · '+({novel_wide:'广角',novel_detail:'近景'}[id]||id)
+ }
  if(!Object.hasOwn(s.views,view))view='room'
  const badge=document.querySelector('.flag');badge.textContent=prev?'✕ 视觉拒收':'✓ SCENE　·　PhysX';badge.style.background=prev?'#ffe3bf':'#d9eadd'
  menu('attempt',final.previous?['验收通过','修订前 · 拒收']:[],prev?1:0,n=>go(idx,view,n==='1'))
  menu('cases',list.map((x,n)=>String(n+1).padStart(2,'0')+'　'+title(x)),idx,n=>go(n,view))
  menu('views',views,view,n=>go(idx,n))
- const im=el('photo');im.onload=()=>put('info',views[view]+'　'+im.naturalWidth+' × '+im.naturalHeight+(view.startsWith('inspection:')?'　/　静态 FK 审图':'　/　STEP 1500'));im.src=s.views[view];im.alt=title(s)+' '+views[view]
+ const master=view.startsWith('cycles:'),im=el('photo');im.style.transform='rotate('+(s.master_views?.[view]||0)+'deg)';im.onload=()=>put('info',views[view]+'　'+im.naturalWidth+' × '+im.naturalHeight+(master?'　/　母场景':view.startsWith('inspection:')?'　/　静态 FK 审图':'　/　STEP 1500'));im.src=s.views[view];im.alt=title(s)+' '+views[view]
  put('id',s.name);put('headline',title(s));put('brief',s.prompt);put('review',s.note);put('path',m.ready)
  const rows=[['安装板离地',(m.mount*1000).toFixed(0)+' mm'],['支架与台面净空下界',(s.gap*1000).toFixed(1)+' mm'],['支撑接触率',(100*m.support).toFixed(1)+'%'],['最大位移',m.peak_mm.toFixed(2)+' mm'],m.candidates?['候选 / 动态物体',m.candidates.length+' / '+Object.keys(s.report.pick.objects).length]:['可达性预检',m.arm==='right'?'右臂':'左臂'],['本次构建',s.cost.wall.toFixed(1)+' s']]
  el('stats').replaceChildren(...rows.map(([label,value])=>{let span=document.createElement('span'),b=document.createElement('b');span.textContent=label;b.textContent=value;span.append(b);return span}))
  const pick=s.report.pick
  const slide=s.report.static.probes?.drawer
  const detail = slide?'滑轨实测闭合 '+(slide.closed_m*1000).toFixed(2)+' mm，复位误差 '+Math.abs(slide.reopened_m*1000).toFixed(3)+' mm。':''
- put('review', s.note+' '+detail)
- el('inventory').hidden=!pick;el('mark').hidden=true;el('items').replaceChildren();put('details','')
+ put('review', (s.findings?.[view]||s.note)+' '+(master?'':detail))
+ el('inventory').hidden=master||!pick;el('mark').hidden=true;el('items').replaceChildren();put('details','')
  if(pick) {
    const current=decodeURIComponent(location.hash.split('/')[2]||'')
    const reasons={ik_or_limits:'逆解或关节限位',visibility:'头部可见像素不足','unsupported container wall':'容器壁不作为实体抓取区','insufficient jaw clearance':'夹爪净开度不足','thin proxy':'碰撞代理过薄',clutter:'场景杂物'}

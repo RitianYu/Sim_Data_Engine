@@ -76,8 +76,13 @@ def motion(cmd):
 LITERAL_ROTATION = "For wrist rotation, report the supplied increase or decrease of roll, pitch or yaw literally. Do not translate rotation into spatial direction. Keep translation and rotation distinct."
 
 
-def observation_packet(root, i, instruction, *, task=None):
-    msgs = prefix(root, i, task=task)
+def observation_packet(root, i, instruction, *, task=None, dense=None):
+    if dense is None:
+        msgs = prefix(root, i, task=task)
+    else:
+        from .rendered import observation
+
+        msgs = prefix(root, i, task=task, observe=lambda run, step: observation(run, step, dense))
 
     # The only observations used for tracking are already visible in the prefix.
     def state(m):

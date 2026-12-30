@@ -83,16 +83,29 @@ class Shelves(unittest.TestCase):
                 file = p / "preview" / (key + ".png")
                 file.parent.mkdir(parents=True, exist_ok=True)
                 Image.new("RGB", (2, 2)).save(file)
-            f = realism.form(p)
+            from real2sim.harness import visual
+
+            write(p / "request.json", {"artist": "shelf"})
+            write(p / "checks.json", {})
+            f = visual.form(p)
             self.assertEqual(len(f["views"]), 8)
             f.update(
                 reviewer="independent",
-                scores=dict.fromkeys(realism.WEIGHTS, 7),
                 limitations="static",
             )
             for item in f["views"].values():
-                item["finding"] = "read"
-            realism.critique(p, f)
+                item.update({"finding": "read", "pass": True})
+            for k, item in f["requirements"].items():
+                item.update(
+                    {
+                        "view": k if k in realism.VIEWS else "room",
+                        "finding": "read",
+                        "pass": True,
+                    }
+                )
+            for k, item in f["inspection"].items():
+                item.update({"finding": "read", "pass": True})
+            visual.assess(p, f)
             del f["views"]["inspection/door/cam_right_wrist"]
             with self.assertRaises(ValueError):
-                realism.critique(p, f)
+                visual.assess(p, f)
