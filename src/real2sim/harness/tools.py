@@ -53,6 +53,13 @@ def catalog():
         "local": {
             "critique_form": "agent critique-form RUN",
             "art_prompts": "agent brief",
+            "posed_views": "scan ingest MANIFEST NEW_CAPTURE [--check-key KEY]",
+            "arkitscenes": "scan prepare SELECTION ARCHIVES NEW_CAPTURE --video ID",
+            "room_brief": "scan brief CAPTURE NEW_DIR [--seen-all]",
+            "room_landmarks": "scan measure CAPTURE LANDMARKS NEW_JSON",
+            "room_check": "scan check CAPTURE BLEND NEW_DIR",
+            "room_render": "scan render CAPTURE BLEND NEW_DIR --design DESIGN [--draft] [--gpu N]",
+            "room_rigs": "scan rigs CAPTURE BLEND STATIONS NEW_DIR",
             "route": "agent route MODE ENDPOINT",
             "plan": "agent plan REQUEST",
             "report": "agent report RUN... --output PAGE.html",

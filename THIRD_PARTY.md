@@ -11,3 +11,7 @@ The repository provides tools for working with separately provisioned resources.
 | SuperManip and Qwen processor | Optional SFT validation | A compatible processor environment, tokenizer and local checkpoint with appropriate permissions |
 
 Keep provenance and permission records with each asset. Check rights again before sharing scenes, renderings or datasets. A successful simulation or a download URL does not establish redistribution rights.
+
+## Calibrated room review
+
+[Visual Turing Test](https://github.com/wenhaochai/visual-turing-test) informs the adapted author brief and image comparison. The small-sensor camera and Cycles settings are based on the submitted code identified in [ORIGIN.txt](third_party/vtt/ORIGIN.txt) under the included [MIT license](third_party/vtt/LICENSE). The output height follows the source aspect ratio. Install OpenCV in the configured camera runtime. The ARKitScenes adapter reads operator-provided data. No scans, photos, room models or material libraries are distributed here.

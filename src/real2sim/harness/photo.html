@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Real2Sim · 场景影像对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#141516;color:#f1f0ed;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;--dim:#acaead;--line:#343637;--hot:#ebff90;--mono:ui-monospace,"SFMono-Regular",monospace}
+main,header{width:94%;max-width:1740px;margin:auto}header,.row,nav,.meta,.controls,footer,.lead,.tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{height:64px;border-bottom:1px solid var(--line);justify-content:space-between}header b{font:650 17px var(--mono);letter-spacing:-.7px}header b:before{content:"";display:inline-block;width:11px;height:11px;border:3px solid var(--hot);border-radius:50%;margin:0 10px -1px 0}header span,.index,small{font:12px var(--mono);letter-spacing:.05em;color:var(--dim)}
+.lead,.controls,footer{justify-content:space-between}.lead{margin:19px 0 15px}h1{font-size:clamp(22px,2vw,34px);line-height:1.25;margin:0;font-weight:620;letter-spacing:-.04em}.id{font:16px var(--mono);color:var(--hot);border:1px solid #4a5135;padding:5px 8px;border-radius:5px}.controls{margin-bottom:14px;gap:6px}.tools{gap:7px}nav{gap:2px;background:#222425;padding:3px;border-radius:8px}
+button,select{font:inherit;line-height:1.4;cursor:pointer;white-space:nowrap;color:#c9cbca;background:#242627;border:1px solid var(--line);border-radius:6px;padding:8px 12px;text-align:center}button:hover,select:hover{background:#393b3c;color:white}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--hot)}nav button{border:0;background:none;padding:7px 12px}button.on{background:#e5e6df;color:#191b19;font-weight:600}.arrows button{font-size:20px;line-height:1;padding:7px 12px}.arrows{gap:6px}button:disabled{opacity:.4;cursor:default}.gallery{display:grid;grid-template-columns:1fr 1fr;gap:6px;position:relative;margin:auto}.plate{margin:0;border-radius:7px;overflow:hidden;position:relative;background:#202224;aspect-ratio:4/3;cursor:zoom-in;touch-action:pan-y}.plate img{display:block;width:100%;height:100%;object-fit:contain;user-select:none;pointer-events:none}.plate b{font-size:13px;font-weight:530;background:#171916dc;padding:4px 10px;position:absolute;z-index:1;top:12px;left:12px;border-radius:4px;box-shadow:0 1px 8px #1112}.plate:last-of-type b{left:auto;right:12px;color:var(--hot)}.zoom .plate{cursor:zoom-out}.gallery:not(.dual){display:block;width:min(100%,max(61vw,790px))}.gallery:not(.dual) .plate:nth-child(2){position:absolute;inset:0;clip-path:inset(0 0 0 var(--pos));pointer-events:none}.bar{position:absolute;top:0;bottom:0;width:2px;background:#fff;left:var(--pos);box-shadow:0 0 4px #0005;pointer-events:none}.bar:after{content:"↔";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#121212;font:bold 21px/34px var(--mono);text-align:center;width:36px;height:36px;border-radius:50%;background:#fff}.dual .bar,.dual input{display:none}input{margin:0;width:100%;position:absolute;inset:0;opacity:0;cursor:ew-resize;touch-action:none}.meta{justify-content:space-between;padding:10px 0;color:var(--dim);font-size:12px}.strip{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:8px;margin:8px 0 20px}.tile{padding:0;position:relative;border:1px solid transparent;overflow:hidden;text-align:left;min-width:0;background:#202324;color:#c4c6c4}.tile img{width:100%;aspect-ratio:1.72;object-fit:cover;display:block;opacity:.72}.tile.active{border-color:var(--hot);color:var(--hot)}.tile.active img,.tile:hover img{opacity:1}.tile span{display:block;font:12px var(--mono);margin:6px 8px}.tile strong{font:inherit;color:inherit}.notes{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);gap:24px;padding:14px 0}p{margin:5px 0;color:#d5d6d4}.notes span{font-size:12px;color:var(--hot)}footer{border-top:1px solid var(--line);padding:13px 0 30px;color:var(--dim);font-size:12px}
+[hidden]{display:none!important}.blind .notes,.blind #pair,.blind .plate b{visibility:hidden}.blind .tile img{visibility:hidden}dialog{width:min(600px,94vw);border:1px solid var(--line);border-radius:10px;background:#222425;color:#fff;padding:24px}dialog::backdrop{background:#080909b0}dialog p{margin:12px 0}dialog h2{margin:0;font-size:20px}
+@media(max-width:1050px){.strip{display:flex;overflow:auto;padding-bottom:7px}.tile{flex:0 0 103px}.controls{gap:10px}.lead{margin:14px 0}.index{display:none}}
+@media(max-width:730px){header{height:51px}.lead{gap:6px}.lead .row{gap:7px}header span, .shortcut{display:none}.gallery.dual{grid-template-columns:1fr}.strip{margin:2px 0 10px}.notes{grid-template-columns:1fr;gap:6px}.meta{gap:4px}.id{font-size:12px}button,select,nav button{padding:7px 8px;font-size:12px}h1{font-size:19px}.plate b{top:6px;left:6px}.plate:last-of-type b{right:6px}.arrows button{padding:5px 8px}.tools{gap:4px}.lead{justify-content:flex-start}.arrows{margin-left:auto}footer{font-size:11px}}
+</style></head>
+<body>
+<header><div class="row"><b>Real2Sim</b><span> / &nbsp; VISUAL STUDIES</span></div><div class="row"><span id="total"></span><button id="method">对照说明 ↗</button></div></header>
+<main>
+<section class="lead"><div class="row"><div class="id" id="scene"></div><h1 id="title"></h1></div><div class="row arrows"><span class="index" id="idx"></span><button id="prev" aria-label="上一场景">←</button><button id="next" aria-label="下一场景">→</button></div></section>
+<div class="controls">
+<div class="tools"><nav id="pipeline" aria-label="渲染管线"><button data-k="camera">摄影成像</button><button data-k="cycles">Cycles</button><button data-k="x5">X5 三机</button></nav>
+<nav id="view" aria-label="景别"><button data-k="wide">全景</button><button data-k="close">近景</button></nav>
+<nav id="sensor" hidden><button data-k="cam_head">头部</button><button data-k="cam_left_wrist">左腕</button><button data-k="cam_right_wrist">右腕</button></nav><select id="pose" hidden aria-label="检查姿态"></select>
+</div>
+<div class="tools">
+<select id="pair" aria-label="选择版本"><option value="base-detail">原版 ↔ 完整升级</option><option value="base-surface">原版 ↔ 材质与灯光</option><option value="surface-detail">材质与灯光 ↔ 完整升级</option></select>
+<nav id="layout" aria-label="对照方式"><button data-k="dual">并排</button><button data-k="slide">滑动</button></nav>
+<button id="zoom">放大</button><button id="blind">隐藏版本</button></div></div>
+<div class="gallery dual" id="gallery" style="--pos:50%">
+<figure class="plate"><img alt="左侧对照图" id="a"><b id="left"></b></figure>
+<figure class="plate"><img alt="右侧对照图" id="b"><b id="right"></b></figure>
+<div class="bar"></div><input aria-label="拖动比较两版" id="divider" type="range" min="0" max="100" value="50">
+</div>
+<div class="meta"><span id="meta"></span><span class="shortcut" id="tip">点击画面同步放大　·　方向键切换场景</span></div>
+<div class="strip" id="strip"></div>
+<div class="notes"><div><span>观察重点</span><p id="change"></p></div><div><span>仍需改进</span><p id="limit"></p></div></div>
+<footer><div>同机位视觉实验 · 保留原物体布局和机器人标定 · 未做抓取复验</div><div id="status"></div></footer>
+</main>
+<dialog id="about"><h2>如何读这组图</h2>
+<p>原版取自冻结场景库。Blender 工程只包含场景和物体，原版用统一双灯重新渲染。所有组共享机位、镜头、景深和采样。材质与灯光组调整表面和光源。完整升级组继续加入按场景指定的附加细节和遮光结构。</p>
+<p>摄影成像对每组线性 EXR 使用同一套镜头、传感器和成像参数。Cycles 显示相同渲染的 AgX 输出。X5 使用 Isaac Sim Path Tracing，在同一静置状态和检查姿态中拍摄头部及双腕，未加入摄影后处理。两种渲染器的着色器和光源存在差异。</p>
+<p id="format"></p><p>隐藏版本会随机交换左右顺序。两张图都是渲染图，可用于偏好比较。没有配对实拍，也没有独立评审打分。这个页面不代表正式基准通过。</p><button id="close">返回对照</button></dialog>
+<script id="payload" type="application/json">__PAYLOAD__</script>
+<script>
+const $=id=>document.getElementById(id),{data,files}=JSON.parse($('payload').textContent)
+$('payload').remove()
+const src=url=>files[url]||url,names={base:'原版',surface:'材质与灯光',detail:'完整升级'},n=data.length
+let s={i:0,pipeline:'camera',view:'wide',layout:innerWidth<730?'slide':'dual',sensor:'cam_head',pose:0,zoom:false,blind:false,reverse:false}
+const byId=data.findIndex(d=>location.hash==='#'+d.id)
+if(byId>=0)s.i=byId
+$('strip').style.setProperty('--count',n)
+$('total').textContent=n+' SCENES   /   '+data.reduce((a,d)=>a+d.objects,0)+' OBJECTS'
+$('format').textContent=Object.keys(files).length?'这是单文件离线版。图像使用高质量 JPEG 压缩，原始 PNG 和 EXR 保存在实验目录。':'本机网页展示 X5 原始 PNG，Cycles 和摄影图使用高质量 JPEG。'
+data.forEach((d,i)=>{
+ const el=document.createElement('button'),img=document.createElement('img'),label=document.createElement('span')
+ el.className='tile';el.title=d.title;el.setAttribute('aria-label',d.id+' '+d.title);img.alt='';img.src=src(d.images.detail['camera-wide']);label.textContent=d.id
+ el.append(img,label);el.onclick=()=>go(i);$('strip').append(el)
+})
+function go(i){s.i=(i+n)%n;s.pose=0;s.zoom=false;location.hash=data[s.i].id;shuffle();render();$('strip').children[s.i].scrollIntoView({block:'nearest',inline:'nearest'})}
+function shuffle(){s.reverse=s.blind&&Math.random()>.5}
+function zoom(x=.5,y=.5){
+ for(const im of [$('a'),$('b')]){
+ im.style.transformOrigin=x*100+'% '+y*100+'%';im.style.transform=s.zoom?'scale(2.35)':''}
+ $('zoom').textContent=s.zoom?'还原':'放大';$('gallery').classList.toggle('zoom',s.zoom)
+}
+function render(){
+ const d=data[s.i],x=s.pipeline==='x5'
+ $('scene').textContent=d.id;$('title').textContent=d.title;$('idx').textContent=String(s.i+1).padStart(2,'0')+' / '+n
+ $('sensor').hidden=$('pose').hidden=!x;$('view').hidden=x;$('pair').disabled=x
+ if(x)$('pair').value='base-detail'
+ $('pose').replaceChildren(...['初始姿态',...d.poses].map((v,i)=>new Option(v,i)))
+ $('pose').value=s.pose
+ for(const id of ['pipeline','layout','view','sensor'])for(const el of $(id).children)el.classList.toggle('on',s[id]===el.dataset.k)
+ Array.from($('strip').children).forEach((el,i)=>el.classList.toggle('active',s.i===i))
+ const key=x?s.pose+'-'+s.sensor:s.pipeline+'-'+s.view
+ const pair=$('pair').value.split('-');if(s.reverse)pair.reverse()
+ $('a').src=src(d.images[pair[0]][key]);$('b').src=src(d.images[pair[1]][key])
+ $('left').textContent=names[pair[0]];$('right').textContent=names[pair[1]]
+ $('gallery').classList.toggle('dual',s.layout==='dual')
+ document.body.classList.toggle('blind',s.blind);$('blind').textContent=s.blind?'揭晓版本':'隐藏版本'
+ $('meta').textContent=x?'Isaac Sim   /   640 × 480   ·   16 spp   ·   6 次反弹   ·   '+(d.poses.length+1)+' 个姿态':
+ (s.pipeline==='camera'?'EXR + 相机模拟':'Cycles  /  AgX')+'   ·   '+d.width+' × '+d.width*3/4+'   ·   '+d.samples+' 采样上限'
+ $('status').textContent=d.objects+' 个物体   ·   '+d.materials+' 个材质   ·   '+(d.scores.score==null?'独立评分待完成':'视觉评分 '+d.scores.score)
+ $('change').textContent=(x?d.notes[2]:d.notes[0])||'观察高光、边缘与接触区域。';$('limit').textContent=d.notes[1]||'暂无审图记录。'
+ $('tip').textContent=s.layout==='dual'?'点击画面同步放大　·　方向键切换场景':'拖动中线比较同一区域　·　方向键切换场景'
+ zoom()
+}
+for(const id of ['pipeline','layout','view','sensor'])$(id).onclick=e=>{if(e.target.dataset.k){s[id]=e.target.dataset.k;s.zoom=false;render()}}
+$('divider').oninput=e=>$('gallery').style.setProperty('--pos',e.target.value+'%')
+$('pair').onchange=()=>render();$('pose').onchange=e=>{s.pose=+e.target.value;render()}
+$('next').onclick=()=>go(s.i+1);$('prev').onclick=()=>go(s.i-1)
+$('zoom').onclick=()=>{s.zoom=!s.zoom;zoom()}
+$('blind').onclick=()=>{s.blind=!s.blind;if(s.blind)shuffle();render()}
+for(const f of document.querySelectorAll('.plate')){
+ f.onclick=e=>{s.zoom=!s.zoom;zoom(e.offsetX/f.clientWidth,e.offsetY/f.clientHeight)}
+ f.onpointermove=e=>{if(s.zoom&&s.layout==='dual')zoom(e.offsetX/f.clientWidth,e.offsetY/f.clientHeight)}
+}
+$('method').onclick=()=>$('about').showModal();$('close').onclick=()=>$('about').close()
+document.onkeydown=e=>{if($('about').open||['SELECT','INPUT'].includes(e.target.tagName))return
+ if(e.key==='ArrowRight')go(s.i+1);if(e.key==='ArrowLeft')go(s.i-1);if(e.key==='Escape'){s.zoom=false;zoom()}}
+render()
+</script></body></html>

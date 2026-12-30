@@ -1,0 +1,50 @@
+# Approximate a small-sensor camera at indoor sensitivity
+import sys
+import numpy as np, cv2
+cv2.setNumThreads(6)
+src=np.load(sys.argv[1])
+h,w=src.shape[:2];scale=w/1536
+rng=np.random.default_rng(41)
+def blur(img,s):return cv2.GaussianBlur(img,(0,0),max(scale*s,.22))
+y,x=np.mgrid[0:h,0:w].astype('f');x-=w*.508;y-=h*.479
+r=(x*x+y*y)/(w*w*.39)
+# gentle veiling from bright edges and lens falloff
+c=src[:,:,:3].clip(0,16)
+c+=blur(np.minimum(c,4),3.2)*.013+blur(np.minimum(c,6),13)*.011+.0012
+c*=(1-.313*r+.022*r*r)[:,:,None]
+# lateral chromatic aberration and optical distortion
+lens=np.zeros_like(c)
+for j,dc in enumerate([.00104,0,-.000704]):
+    d=.9769+.024*r+dc*(.91+r*.25)
+    lens[:,:,j]=cv2.remap(c[:,:,j],x*d+w*.508,y*d+h*.479,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
+c=blur(lens,.472)
+c+=(blur(c,.94)-c)*(.71*r*r)[:,:,None]
+c*=1.364
+c*=np.asarray([1.012,1,1.024],'f')
+ccshape=(1536,round(1536*h/w))
+c=cv2.GaussianBlur(c,(0,0),.35)
+# Form the CFA image with realistic sample noise
+lum=(c[:,:,0]*.122+c[:,:,1]*.631+c[:,:,2]*.247)[:,:,None]
+color=.82*c+.18*lum
+wb=np.array([1.81,1.,1.623],'f');color/=wb*1.45
+raw=color[:,:,1].copy();raw[::2,::2]=color[::2,::2,0];raw[1::2,1::2]=color[1::2,1::2,2]
+raw=raw+rng.standard_normal((h,w),dtype='f')*np.sqrt(.0000019+np.maximum(raw,0)/6180.)
+raw+=rng.standard_normal((h,1),dtype='f')*.00061
+raw=np.uint16(4095*np.clip(raw-.0029,0,1))
+bgr=cv2.cvtColor(raw,cv2.COLOR_BayerRG2BGR_EA).astype('f')*wb/4095.*1.45
+bgr=np.where(bgr>1.385,1.385+(bgr-1.385)*.117,bgr)
+# weak chroma noise reduction, edge detail from luminance
+lum=(bgr[:,:,0]*.122+bgr[:,:,1]*.631+bgr[:,:,2]*.247)[:,:,None]
+chroma=bgr-lum
+c=lum+.724*cv2.GaussianBlur(chroma,(0,0),1.49)+.537*chroma
+c=np.maximum(c,0)
+# in-camera curve
+base=.594
+c=np.minimum(c,base)+np.maximum(c-base,0)/(1+1.212*np.maximum(c-base,0))
+c=4.1+254.6*(c**.513)
+c=cv2.resize(np.clip(c,0,255),ccshape,interpolation=cv2.INTER_AREA)
+scale=ccshape[0]/1536
+details=c-blur(c,1.19)
+c+=.724*details+.167*(c-blur(c,2.94))
+if not cv2.imwrite(sys.argv[2],np.rint(c.clip(0,255)).astype('uint8')):
+    raise OSError('PNG could not be saved')

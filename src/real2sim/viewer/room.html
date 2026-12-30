@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real2Sim · 房间复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101518;color:#f5f2e9;font:15px/1.6 system-ui}
+main{margin:auto;padding:3vw 4vw;max-width:1800px}header,nav,section,footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between}b{color:#8cdbcf;font:600 13px monospace;letter-spacing:.12em}
+h1{font-size:clamp(23px,3vw,42px);margin:8px 0;font-weight:520}small,p,summary{color:#b5c2c3}
+select,button{color:inherit;border:1px solid #3d4749;border-radius:7px;padding:9px 14px;font:inherit;background:#1b2326}
+button{cursor:pointer}button:hover,button.on{background:#94dfcd;color:#071e1b}section{margin:22px 0 14px;align-items:flex-start}figure{margin:0;flex:1 1 350px}
+img{display:block;width:100%;max-height:70vh;object-fit:contain;border-radius:6px;background:#0a0e0d;cursor:zoom-in}
+img.zoom{max-height:none;cursor:zoom-out}figure:has(.zoom){flex-basis:100%}
+figcaption{padding-top:9px;color:#d9e3dc}footer{border-top:1px solid #354345;margin-top:22px;padding-top:14px}
+details{margin-top:18px}summary{cursor:pointer}#info{font-variant-numeric:tabular-nums}
+</style>
+<main>
+<header><div><b>REAL2SIM　 /　 ROOM REVIEW</b><h1 id="room"></h1></div><small id="state"></small></header>
+<nav><button id="prev" aria-label="上一机位">←</button><select id="views" aria-label="机位"></select><button id="next" aria-label="下一机位">→</button>
+<button id="pair">并排</button><button id="blind">随机盲看</button><button id="diff">颜色差异</button><button id="depth">深度误差</button></nav>
+<section id="stage"></section><p id="info"></p>
+<footer>点击图片放大 · 方向键切换机位 · 两侧采用相同分辨率与 JPEG 设置</footer>
+<details><summary>逐项核实画面要求</summary><ul id="items"></ul></details>
+<p>缺项退回。相机投影检查和图像差异仅供诊断。盲看用于人工复核，页面不收集投票，也不认证抓取结果。</p></main>
+<script>
+const data=/*PAYLOAD*/;
+const el=id=>document.getElementById(id);
+el('room').textContent='房间 '+data.id;
+el('state').textContent=(data.draft?'草稿':'等待独立复核')+' · '+data.frames.length+' 个机位';
+data.frames.forEach((v,i)=>el('views').add(new Option((i+1)+' / '+v.key,i)));
+data.must_have.forEach(x=>{const li=document.createElement('li');li.textContent=x;el('items').append(li)});
+let mode='pair',left=true;
+function show(i){
+ i=(Number(i)+data.frames.length)%data.frames.length;el('views').value=i;
+ const p=data.images[i],v=data.frames[i],m=v.measurement,stage=el('stage');
+ stage.replaceChildren();
+ function add(url,label){const f=document.createElement('figure'),a=new Image(),c=document.createElement('figcaption');a.src=url;a.alt=c.textContent=label;a.onclick=()=>a.classList.toggle('zoom');f.append(a,c);stage.append(f)}
+ if(!p.reference||(!p.heat&&mode==='depth'))mode='pair';
+ for(const name of ['pair','blind','diff','depth']){const b=el(name);b.hidden=!p.reference||(name==='depth'&&!p.heat);b.classList.toggle('on',name===mode)}
+ let info=v.role==='reference'?'已见参考':v.role==='check'?'留出机位':'新机位 · 无实拍对照';
+ if(!p.reference)add(p.render,v.key);
+ else if(mode==='blind'){
+ left=Math.random()<0.5;add(left?p.render:p.reference,'A');add(left?p.reference:p.render,'B');info='哪张是实拍？点击「并排」揭示左右顺序。';
+ }else if(mode==='depth'){
+ add(p.heat,'深青 < 2 cm　青 < 5 cm　黄 < 15 cm　红 ≥ 15 cm　灰为未命中　黑为无测量');
+ }else if(mode==='diff'){add(p.difference,'逐像素 RGB 绝对差 · 越亮差异越大')}
+ else{add(p.reference,'实拍');add(p.render,'Cycles + VTT 相机')}
+ if(p.reference&&mode!=='blind'){
+ info+=m?.depth_samples?'　中位误差 '+(m.median_error_m*100).toFixed(2)+' cm　P90 '+(m.p90_error_m*100).toFixed(2)+' cm　覆盖 '+(m.valid_coverage*100).toFixed(1)+'%　重叠内小于 5 cm '+(100*m.within_5cm_on_overlap).toFixed(1)+'%':'　无深度复核';
+ }
+ el('info').textContent=info;
+}
+for(const id of ['pair','blind','diff','depth'])el(id).onclick=()=>{const answer=mode==='blind'&&id==='pair'?(left?'B':'A'):null;mode=id;show(el('views').value);if(answer)el('info').textContent+='　刚才的实拍为 '+answer};
+el('views').onchange=e=>show(e.target.value);el('next').onclick=()=>show(+el('views').value+1);el('prev').onclick=()=>show(+el('views').value-1);
+document.onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowRight')el('next').click();if(e.key==='ArrowLeft')el('prev').click()};show(0);
+</script></html>

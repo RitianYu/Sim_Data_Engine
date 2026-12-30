@@ -3,7 +3,9 @@ name: r2s-create
 description: 在 Real2Sim 中从零构建新的 Blender 环境、任务物体和原生双臂场景。
 ---
 
-先执行 `./r2s.sh agent brief`，按 r2s-assets 和 docs/asset-sourcing.md 完成联网检索、选材、下载或缓存复用。visual 和 scene 都按此顺序。使用已选模型，在缺少合适模型的地方按实拍制作几何并优先贴 PBR。将选择回执写入 visual_manifest.sourcing。保留用来审图的 Blender 输入与独立材质记录。
+带已标定多视角输入时，先按 [实拍房间](../../../docs/arkitscenes.md) 执行 `scan brief`。优先独立制作几何，可复用许可明确的材质。只看建模机位，用 `scan render --draft` 迭代，完整输出后标明已见机位。派生工位独立记录家具调整和目标实体。该路线的几何来源依照实拍房间约束。
+
+常规创作先执行 `./r2s.sh agent brief`，按 r2s-assets 和 docs/asset-sourcing.md 完成联网检索、选材、下载或缓存复用。visual 和 scene 都按此顺序。使用已选模型，在缺少合适模型的地方按实拍制作几何并优先贴 PBR。将选择回执写入 visual_manifest.sourcing。保留用来审图的 Blender 输入与独立材质记录。
 从构图和功能倒推几何，写自己的 Blender author.py。根据真实用途布置操作区、中景和远景。冰箱或柜子优先利用内部原有层板，按需分层放置可操作物体，保留开口、层间净空与实际进出方向。不要为适配俯抓额外搭台或把物体全部移到外沿。地板在 z=0，场景后方为 +Y，保留相机视线和机械臂空间。使背景的尺度、照明方向、接缝与材料粗糙度合理。新世界由脚本真实生成，任务物体由 recipe 的独立刚体装配。不要把桌面交互物重复画进背景。
 scene 参考 docs/harness.md 的字段和 examples/studio.json。替换示例的世界与物体，记录每个目标的完整尺寸、姿态、线性颜色与质量。先 plan 再 build。visual 单独创作时用 Cycles 迭代，定稿后按 docs/visual.md 在 Isaac Sim 做静态三机复核。此项不证明 scene 通过。
 
