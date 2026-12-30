@@ -171,8 +171,10 @@ def load_request(path):
             motion["source"] = file(motion["source"])
             if motion["source"] not in raw["videos"]:
                 raise ValueError("Motion must be aligned to a supplied video")
-        if not raw["annotations"] and motion is None:
-            raise ValueError("Demonstration requires annotations or aligned motion")
+        # RGB is sufficient evidence for authoring. Only registered motion
+        # may drive the recipe's TCP prior (checked by inputs.motion.guidance).
+        if not all(isinstance(label, str) and label.strip() for label in labels):
+            raise ValueError("Expected nonempty annotation names")
     if "scene_evidence" in raw:
         sidecar = Path(file(raw["scene_evidence"]))
         evidence = json.loads(sidecar.read_text())

@@ -9,6 +9,9 @@ from . import tools
 def register(sub):
     root = sub.add_parser("agent", help="Start here for new Real2Sim requests")
     cmd = root.add_subparsers(dest="operation", required=True)
+    from . import demonstration
+
+    demonstration.register(cmd)
     cmd.add_parser("tools")
     aug = cmd.add_parser(
         "augment", help="Sample Pick fixtures, optionally build on distinct GPUs"
@@ -106,6 +109,7 @@ def register(sub):
     videos.add_argument("source", type=Path)
     videos.add_argument("--output", type=Path, required=True)
     route = cmd.add_parser("route")
+    route.add_argument("--input-mode", choices=["prompt", "demonstration"], default="prompt")
     route.add_argument("--reference", choices=["text", "photos", "posed"])
     route.add_argument("--planner", choices=["curobo", "gpt"])
     route.add_argument("mode", choices=["create", "adapt", "batch"])
@@ -139,6 +143,11 @@ def execute(a):
     from . import workflow as w
 
     op = a.operation
+    if op in ("demo", "demo-solve", "demo-fit", "demo-report"):
+        from . import demonstration
+
+        print(json.dumps(demonstration.execute(a), ensure_ascii=False, indent=2))
+        return
     if op == "brief":
         from .realism import brief
 
@@ -234,7 +243,7 @@ def execute(a):
     elif op == "tools":
         result = tools.catalog()
     elif op == "route":
-        result = tools.route(a.mode, a.through, a.planner, a.reference)
+        result = tools.route(a.mode, a.through, a.planner, a.reference, input_mode=a.input_mode)
     else:
         if op == "verify" and str(a.source).startswith("library:"):
             from .library import scene
@@ -281,6 +290,12 @@ def execute(a):
                 from . import film
 
                 result = film.verify(p)
+            elif (p / "demo.json").is_file() or (p / "fit.json").is_file():
+                if a.baseline:
+                    raise ValueError("A demonstration reconstruction is not a baseline")
+                from . import demonstration
+
+                result = demonstration.verify(p)
             elif (p / "trajectory.json").exists():
                 if a.baseline:
                     raise ValueError("--baseline requires a scene directory")

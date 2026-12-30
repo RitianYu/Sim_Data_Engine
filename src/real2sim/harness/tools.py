@@ -53,6 +53,10 @@ def catalog():
         "local": {
             "critique_form": "agent critique-form RUN",
             "art_prompts": "agent brief",
+            "demo": "agent demo VIDEO --output PACKET [--demonstrator robot|human] [--annotations FILE ...]",
+            "demo_solve": "agent demo-solve PACKET RIG.json --output ARMS",
+            "demo_fit": "agent demo-fit PACKET TAKE --output FIT",
+            "demo_report": "agent demo-report FIT... --output SITE",
             "visual_brief": "agent brief --request REQUEST [--catalog PHOTOS] --output PACKET",
             "visual_render": "agent render PACKET BLEND --author AUTHOR --draft|--previous DRAFT --output RUN",
             "visual_rigs": "agent rigs MASTER SITES --output ORDERS",
@@ -64,7 +68,7 @@ def catalog():
             "room_check": "scan check CAPTURE BLEND NEW_DIR",
             "room_render": "scan render CAPTURE BLEND NEW_DIR --design DESIGN [--draft] [--gpu N]",
             "room_rigs": "scan rigs CAPTURE BLEND STATIONS NEW_DIR",
-            "route": "agent route MODE ENDPOINT [--reference text|photos|posed]",
+            "route": "agent route MODE ENDPOINT [--input-mode prompt|demonstration] [--reference text|photos|posed]",
             "plan": "agent plan REQUEST",
             "report": "agent report RUN... --output PAGE.html",
             "publish_scene": "agent publish RUN --name ID",
@@ -111,12 +115,15 @@ def catalog():
     }
 
 
-def route(mode, through, planner=None, reference=None):
+def route(mode, through, planner=None, reference=None, *, input_mode="prompt"):
     core = {"create": "create", "adapt": "adapt", "batch": "augment"}
     stages = ["visual", "scene", "trajectory", "dataset"]
     check(mode in core and through in stages, "Unknown mode or endpoint")
     check(reference in (None, "posed", "photos", "text"), "Unknown visual source")
+    check(input_mode in ("prompt", "demonstration"), "Unknown input mode")
     skills = ["intake"]
+    if input_mode == "demonstration":
+        skills.append("demonstration")
     if mode == "create":
         skills.append("calibrated" if reference == "posed" else "references")
     skills.extend(["assets", core[mode], "visual-review"])

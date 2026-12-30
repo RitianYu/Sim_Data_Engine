@@ -4,7 +4,7 @@
 [冻结场景的同机位视觉升级与对照](docs/photo.md) · [真实三维数据集与多视角 RGB 输入](docs/arkitscenes.md)
 
 
-从文字、图像、视频、带内参与位姿的实拍或带标注的示范出发，构建可复验的机器人场景、实测轨迹与训练数据。Agent 理解需求、制作资产和审阅画面，工具负责执行、校验和留档。工作目录与数据保留在执行主机。
+从文字、图像、视频、带内参与位姿的实拍或单段 RGB 操作示范出发，构建可复验的机器人场景、实测轨迹与训练数据。Agent 理解需求、制作资产和审阅画面，工具负责执行、校验和留档。工作目录与数据保留在执行主机。
 
 第一次使用？从 [Using Real2Sim with Codex](#using-real2sim-with-codex) 复制一条指令开始。项目提供代码和工单示例。执行仿真需要自行配置兼容的 Isaac Sim 环境及已签收的 X5 资产，示例库与模型权重不随代码分发。
 
@@ -132,7 +132,20 @@ flowchart LR
 
 **使用真实三维重建数据集**时，可以直接交给 Agent 多张 RGB、逐帧内参和位姿。深度可选。用 `./r2s.sh scan ingest views.json exp_output/capture` 导入[统一清单](examples/rooms/views.json)。ARKitScenes 另有原生入口。参阅[制作流程](docs/arkitscenes.md)，用独立 Blender 脚本逐房制作，获取同机位对照网页、几何检查和两个 X5 派生工位。
 
-**使用带动作标注的示范**时，请说明是人类还是真机、视频和标注在哪里，以及是否要参考动作。通用示范重定向仍需匹配的任务适配器，详见[输入边界](docs/inputs.md)。
+**复刻真实操作示范**　可以只给一段 RGB 视频。Codex 识别机位与操作时序，制作可编辑场景并拟合可见动作。真机关节或 TCP 数据可选。移动底座和异构手臂可以做同机位视觉复刻，进入 X5 物理工单还需标定和任务适配器。
+
+> 参考这段工具台视频重建场景和机器人动作，包括第一次没有夹稳的尝试。用网页同步展示原片与复刻，提供新视角和逐帧轨迹。标明哪些部分经过物理执行。
+
+```bash
+mkdir -p exp_output
+JOB=$(mktemp -d "$PWD/exp_output/demo-XXXXXXXX") || exit 1
+./r2s.sh agent demo /absolute/path/to/robot.mp4 --output "$JOB/source"
+./r2s.sh agent verify "$JOB/source"
+```
+
+上面两步准备并核对证据。后续建模、连杆求解、接触检查和离线网页见[示范手册](docs/demonstration.md)。不需要输入视频时用[其他输入方式](docs/inputs.md)。
+
+**已有真机标注时**，可以补充以下说明。
 
 ```text
 这是真机示范，视频在〈视频路径〉，EEF 和夹爪标注在〈标注路径〉。

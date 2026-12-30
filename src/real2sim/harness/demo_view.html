@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Real2Sim · 同步回放</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6f2;color:#192b2a;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main,header{max-width:1640px;margin:auto;padding:0 4vw}
+header{display:flex;align-items:center;justify-content:space-between;min-height:65px;border-bottom:1px solid #d7ddda;gap:14px}
+.brand{letter-spacing:-.04em;font-size:22px;font-weight:760;display:flex;align-items:center;gap:9px}.brand:before{content:"";height:17px;width:24px;display:inline-block;transform:skew(-22deg);background:linear-gradient(90deg,#0b7562 0 40%,transparent 40% 55%,#7aaa86 55%)}.mono,output,.small{font-family:ui-monospace,Menlo,monospace;font-size:12px;font-variant-numeric:tabular-nums;letter-spacing:.02em}.small{color:#5c7170}
+nav,.row,footer,.controls,.tabs,.item,.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}nav,.tabs{gap:5px}
+button,select,a{cursor:pointer;color:#183a34;background:white;border:1px solid #d4dcd5;border-radius:7px;font:inherit;font-size:14px;line-height:1.4;padding:7px 12px;text-decoration:none;transition:background .15s}
+button:hover,a:hover{background:#e2ece8}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #d3a042}button.on,#play{color:#fff;background:#115b4f;border-color:#115b4f}button.on:hover,#play:hover{background:#1b7765}
+h1,h2,p{margin:0}h1{font-weight:710;letter-spacing:-.03em;font-size:clamp(22px,2.25vw,36px);line-height:1.32}h2{font-size:19px;letter-spacing:-.02em}.section{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin:25px 0 17px}
+.subtitle{display:flex;align-items:center;gap:10px;margin-top:6px;color:#55706a;font-size:13px}.subtitle:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#188a69}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}figure{margin:0;position:relative;overflow:hidden;border-radius:10px;background:#1c2926;min-width:0}
+canvas{display:block;width:100%;height:auto}figcaption{position:absolute;top:12px;left:13px;color:white;background:#0b191bc9;backdrop-filter:blur(6px);border:1px solid #ffffff33;font-size:12px;padding:3px 9px;border-radius:6px;pointer-events:none}.wide{grid-column:1/-1;margin:auto;width:min(100%,1160px)}
+[hidden]{display:none!important}.bar{margin-top:14px;background:#fff;border:1px solid #d6ddd7;padding:14px 17px 13px;border-radius:11px}
+input[type=range]{accent-color:#14705d;cursor:pointer;width:100%;margin:0}
+.seekrow{display:flex;gap:20px;align-items:center}.seekrow .rail{position:relative;flex:1;display:flex;align-items:center;height:28px}
+#marks{pointer-events:none;position:absolute;inset:22px 8px 0}
+#marks i{display:block;background:#83a69a;width:2px;height:5px;position:absolute;border-radius:3px}
+#time{min-width:116px;text-align:right}#play{min-width:85px}#frame{color:#284840;margin:0 4px}.controls{margin-top:12px;justify-content:space-between}.controls button{font-size:14px}
+#events{margin-top:15px;padding-top:13px;border-top:1px solid #e7eae7;gap:7px}#events button{font-size:13px;border-radius:6px;padding:5px 10px}#events b{margin-right:7px;opacity:.72;font-size:11px}
+#message{color:#aa4608}.row small{font-size:12px;color:#586c67}.dim{color:#64736d;font-size:13px}
+.lower{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:27px;margin:26px 0}
+.lower p,.lower li{font-size:14px;line-height:1.75;color:#455e56}.lower h2{margin-bottom:9px}.lower img{width:100%;border-radius:9px;display:block;max-height:460px;object-fit:contain;background:#23312f}
+ul{margin:9px 0;padding-left:20px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:18px;margin:17px 0;padding:16px 0;border-block:1px solid #d4dbd5}.stats span{display:block;color:#526963;font-size:12px}.stats strong{font:600 20px/1.5 ui-monospace,monospace}
+#legend{margin:13px 0 0;font-size:13px;color:#42544e}#legend i{display:inline-block;vertical-align:middle;width:10px;height:10px;border-radius:50%;margin-right:4px}.tag{background:#ede5d4;color:#6f4e22;font-size:12px;border-radius:5px;padding:4px 8px}footer{border-top:1px solid #d7ddda;padding:16px 0 30px;justify-content:space-between}
+#swipe{max-width:280px}#wipeBox{justify-content:center;margin-top:10px}.err{padding:18px;color:#a63213}
+@media(max-width:800px){main,header{padding:0 12px}header{padding-block:12px;flex-wrap:wrap}.grid,.lower{grid-template-columns:1fr;gap:8px}.lower{gap:20px}.section{margin:15px 0 12px;gap:9px}button,a,select,.controls button{font-size:12px;padding:7px 9px}.bar{padding:9px 10px}figcaption{top:6px;left:6px;font-size:11px}.subtitle{font-size:12px;gap:6px}.controls,.row{gap:6px}.small{font-size:10px}#events{gap:5px}#events button{font-size:12px}#play{min-width:64px}.brand{font-size:20px}.seekrow{gap:4px}.tabs{flex-wrap:wrap}.stats{gap:10px}.stats strong{font-size:16px}}
+</style>
+<header><div class="brand">Real2Sim</div><nav id="scenes"></nav><span class="small">RGB / DEMONSTRATION</span></header>
+<main>
+<div class="section"><div><h1 id="title"></h1><p class="subtitle" id="intro"></p></div>
+<div class="tabs"><button id="side" class="on">双画面对比</button><button id="wipe">滑动对照</button><button id="overlay">显示轨迹</button></div></div>
+<video id="pair" muted playsinline preload="auto" hidden></video>
+<div id="message" role="alert"></div>
+<div class="grid"><figure id="first"><canvas id="src"></canvas><figcaption id="cap">01　真机原片</figcaption></figure>
+<figure id="second"><canvas id="dst"></canvas><figcaption>02　Blender 复刻</figcaption></figure></div>
+<div class="row" id="wipeBox" hidden><small>原片</small><input id="swipe" aria-label="对照比例" type="range" value="50" min="0" max="100"><small>复刻</small></div>
+<div id="legend" class="legend" hidden></div>
+<div class="bar">
+<div class="seekrow"><div class="rail"><input aria-label="逐帧定位" id="seek" type="range" value="0" min="0"><div id="marks"></div></div><output id="time"></output></div>
+<div class="controls"><div class="row"><button id="play">▶ 播放</button><button id="prev" aria-label="上一帧">− 1 帧</button><button id="next" aria-label="下一帧">+ 1 帧</button><select aria-label="播放速度" id="rate"><option value=".2">0.2×</option><option value=".5">0.5×</option><option value="1" selected>1.0×</option><option value="1.5">1.5×</option></select><output id="frame"></output></div>
+<div class="row"><button id="loop">循环播放</button><a id="video" download>同步视频 ↓</a><a id="trace" download>逐帧数据 ↓</a><a id="project" hidden download>Blender 工程 ↓</a></div></div>
+<div id="events" class="row"></div>
+</div>
+<div class="lower">
+<section><h2>重建依据与误差</h2><p id="method"></p><div class="stats" id="stats"></div><p id="errornote"></p><ul id="notes"></ul>
+<div id="physical"></div><span class="tag">视觉复刻 · 未签收为整机物理轨迹</span></section>
+<section><h2>同一场景 · 新机位</h2><img id="novel" alt="从复刻的三维工程重新拍摄的视角"></section>
+</div>
+<footer><span class="dim">空格 播放或暂停　← → 逐帧　·　画面共用一条视频时间轴</span><span class="small">REAL2SIM　/　LOCAL REVIEW</span></footer>
+</main>
+<script>
+const cases=__CASES__;
+const $=id=>document.getElementById(id), v=$('pair'), canv=[$('src'),$('dst')], pal=['#38efc0','#ffc85a','#84bfff','#ff9063','#e9a4ff','#eee'];
+let d,frame=0,overlay=false,wipe=false,goal=null;
+const node=(tag,root,label)=>{let l=document.createElement(tag);l.textContent=label;root.append(l);return l};
+function elementText(id,v){$(id).textContent=v}
+function timeline(frame){
+ const t=d.clock.time_s, n=t.length;
+ $('seek').value=frame;
+ elementText('frame','帧 '+frame+' / '+(n-1));
+ elementText('time',t[frame].toFixed(2)+' / '+(t[n-1]+(t[n-1]-t[n-2])).toFixed(2)+' s');
+ let j=d.events.findLastIndex(e=>e.frame<=frame);
+ [...$('events').children].forEach((x,i)=>x.classList.toggle('on',j===i));
+}
+function draw(i=frame){
+ if(!d||v.readyState<2)return;
+ frame=Math.max(0,Math.min(i,d.clock.frames-1));timeline(frame);
+ const [w,h]=d.clock.size_wh, ww=v.videoWidth/2,hh=v.videoHeight, ctx=canv[0].getContext('2d');
+ const frac=Number($('swipe').value)/100;
+ function paint(c,k){
+  c.drawImage(v,k*ww,0,ww,hh,0,0,w,h);
+  if(!overlay)return;
+  Object.keys(d.points).forEach((key,j)=>{
+   const p=d.points[key],col=pal[j%pal.length], idx=k?0:1;
+   let start=Math.max(frame-24,0),pt;
+   if(k===1)$('xyz'+j).textContent='  '+p[frame][2].map(x=>(100*x).toFixed(1)).join(' / ');
+   c.beginPath();c.lineWidth=w/365;c.strokeStyle=col;c.shadowColor='#192720';c.shadowBlur=3;
+   for(let a=start;a<=frame;a++){
+     pt=p[a][idx];if(pt){if(idx===0)c.lineTo(pt[0],pt[1]);else c.moveTo(pt[0],pt[1]);}
+   }
+   c.stroke();
+   pt=p[frame][idx];
+   if(pt){c.fillStyle=col;c.lineWidth=2;c.strokeStyle='#112726';c.beginPath();c.arc(pt[0],pt[1],w/125,0,Math.PI*2);c.fill();c.stroke()}
+   c.shadowBlur=0;
+  })
+ }
+ paint(ctx,0);
+ if(wipe){
+   ctx.save();ctx.beginPath();ctx.rect(w*frac,0,w*(1-frac),h);ctx.clip();paint(ctx,1);ctx.restore();
+   ctx.fillStyle='#fff';ctx.fillRect(w*frac-1.5,0,3,h)
+ }else paint(canv[1].getContext('2d'),1);
+}
+function lookup(t){
+ let a=d.clock.time_s,lo=0,hi=a.length;
+ while(hi-lo>1){let j=(lo+hi)>>1;if(a[j]<=t+0.0001)lo=j;else hi=j}return lo
+}
+function seek(i){
+ v.pause();i=Math.max(0,Math.min(d.clock.frames-1,i));frame=i;goal=i;timeline(i);
+ let t=d.clock.time_s;v.currentTime=t[i]+.15*((t[i+1]||t[i]+(t[i]-t[i-1]))-t[i]);
+}
+function load(){
+ v.pause();let k=Number(location.hash.slice(1))-1;
+ if(!Number.isInteger(k)||!cases[k])k=0;
+ d=cases[k];let path=(k+1)+'/';frame=0;goal=null;
+ elementText('message','');elementText('title',d.title);document.title=d.title+' · Real2Sim';
+ [...$('scenes').children].forEach((x,i)=>x.classList.toggle('on',i===k));
+ let t=d.clock;
+ elementText('intro',(d.annotations?'含附加标注':'仅 RGB 输入')+'　/　'+t.size_wh.join(' × ')+'　/　'+t.frames+' 帧　/　'+(t.fps||'动态')+' fps');
+ elementText('method',d.method);$('seek').max=t.frames-1;
+ $('project').hidden=!d.has_project;$('project').href=path+'scene.blend';$('project').download='demonstration-'+(k+1)+'.blend';
+ $('trace').href=path+'tracks.json';$('video').href=path+'pair.mp4';$('novel').src=path+'novel.jpg';
+ for(let c of canv){c.width=t.size_wh[0];c.height=t.size_wh[1]}
+ for(let id of ['events','marks','stats','notes','legend','physical'])$(id).replaceChildren();
+ for(let e of d.events){
+  let b=node('button',$('events'),e.label);let time=document.createElement('b');time.textContent=t.time_s[e.frame].toFixed(2)+'s';b.prepend(time);b.onclick=()=>seek(e.frame);
+  node('i',$('marks'),'').style.left=(e.frame/(t.frames-1)*100)+'%';
+ }
+ const stat=(label,value)=>{let box=node('div',$('stats'),'');node('span',box,label);node('strong',box,value)};
+ stat('渲染分辨率',d.metrics.render_wh.join('×'));
+ stat('最大时间偏差',(d.metrics.max_clock_error_s*1000).toFixed(1)+' ms');
+ for(let [j,key] of Object.keys(d.labels).entries()){
+  let x=d.metrics.fit_px[key],label=d.labels[key];
+  let icon=node('span',$('legend'),label);
+  let coord=node('code',icon,'');coord.id='xyz'+j;
+  let dot=document.createElement('i');dot.style.background=pal[j%pal.length];icon.prepend(dot);
+  if(x.n)stat(label+' · '+x.n+' 个锚点',x.median_px+' px');
+ }
+ node('span',$('legend'),'坐标为场景内估计的 X / Y / Z（厘米）。原片仅画当帧可见标记，复刻侧画投影及最近 24 帧轨迹。');
+ elementText('errornote','像素数为参与拟合的可见锚点在原片分辨率下的投影误差中位数。它不能衡量遮挡位置、三维深度或真实关节误差。');
+ for(let s of d.limitations)node('li',$('notes'),s);
+ if(d.metrics.probes.length){
+  node('h2',$('physical'),'局部接触复验');
+  node('p',$('physical'),'在 Isaac Sim 中按估计的真实时长驱动简化指垫，物体依靠接触和重力运动。各段均以独立进程复算，点击区间可跳转。');
+  for(let test of d.metrics.probes){
+   let line=node('div',$('physical'),'');line.style.margin='9px 0';
+   let b=node('button',line,d.labels[test.track]+' · '+test.frames.join('–')+' 帧');
+   b.onclick=()=>seek(test.frames[0]);
+   node('span',line,'　'+(test.lift_cm>1?'抬升 '+test.lift_cm:'平移 '+test.displacement_cm)+' cm');
+   node('p',line,test.scope)
+  }
+ }
+ v.src=path+'pair.mp4';v.load();v.playbackRate=Number($('rate').value);timeline(0)
+}
+function toggle(){if(v.paused){goal=null;if(v.ended)v.currentTime=0;v.play().catch(e=>elementText('message',e.message))}else v.pause()}
+$('play').onclick=toggle;$('next').onclick=()=>seek(frame+1);$('prev').onclick=()=>seek(frame-1);
+$('rate').onchange=e=>v.playbackRate=Number(e.target.value);
+$('loop').onclick=()=>{$('loop').classList.toggle('on',v.loop=!v.loop)};
+$('overlay').onclick=()=>{$('overlay').classList.toggle('on',overlay=!overlay);$('legend').hidden=!overlay;draw()};
+$('seek').oninput=e=>seek(+e.target.value);$('swipe').oninput=()=>draw();
+function layout(value){
+ wipe=value;$('swipe').value=50;$('wipe').classList.toggle('on',wipe);$('side').classList.toggle('on',!wipe);
+ $('wipeBox').hidden=!wipe;$('second').hidden=wipe;$('first').classList.toggle('wide',wipe);
+ elementText('cap',wipe?'原片  /  复刻':'01　真机原片');draw()
+}
+$('side').onclick=()=>layout(false);$('wipe').onclick=()=>layout(true);
+v.onplay=()=>elementText('play','Ⅱ 暂停');v.onpause=()=>elementText('play','▶ 播放');
+v.onloadeddata=()=>draw(0);v.onseeked=()=>draw(goal??lookup(v.currentTime));
+v.onended=()=>draw(d.clock.frames-1);
+v.onerror=()=>elementText('message','视频读取失败。请解压整个文件夹并保留各场景目录。');
+function tick(_,meta){
+ if(d&&!v.paused&&!v.seeking)draw(lookup(meta?meta.mediaTime:v.currentTime));
+ if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(tick);else requestAnimationFrame(tick)
+}
+for(let [k,c] of cases.entries()){node('button',$('scenes'),c.title).onclick=()=>location.hash=k+1}
+window.addEventListener('hashchange',load);document.addEventListener('keydown',e=>{
+ if(/INPUT|SELECT/.test(e.target.tagName))return;
+ if(e.code==='Space'){e.preventDefault();toggle()}
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();seek(frame+(e.key==='ArrowRight'?1:-1))}
+});
+load();tick();
+</script>
+</html>

@@ -31,7 +31,7 @@ def reference():
 def resolve(source):
     req = read(source)
     mode = req["mode"]
-    skills = tools.route(mode, req["through"])
+    skills = tools.route(mode, req["through"], input_mode=req.get("input_mode", "prompt"))
     check(
         req["through"] == "scene" and mode in ("create", "adapt"),
         "This builder accepts create/adapt to scene. See agent route for other endpoints.",
@@ -96,7 +96,9 @@ def resolve(source):
 
     refs = {}
     for kind in ("images", "videos"):
+        check(isinstance(req.get(kind, []), list), f"{kind} must be a list")
         for name in req.get(kind, []):
+            check(isinstance(name, str) and name.strip(), "Expected a media path")
             f = local(name)
             refs[str(f)] = dict(
                 sha256=factory.checksum(f), kind=kind, **inspect_media(kind, f)
@@ -104,12 +106,15 @@ def resolve(source):
     if intent == "demonstration":
         check(
             req.get("videos")
-            and req.get("demonstrator") in ("human", "robot")
-            and req.get("annotations"),
+            and req.get("demonstrator") in ("human", "robot"),
             "Incomplete demonstration",
         )
-        for name in req["annotations"]:
+        labels = req.get("annotations", [])
+        check(isinstance(labels, list), "annotations must be a list of paths")
+        for name in labels:
+            check(isinstance(name, str) and name.strip(), "Invalid annotation path")
             f = local(name)
+            check(str(f) not in refs, "Duplicate annotation or media path")
             refs[str(f)] = {"sha256": factory.checksum(f), "kind": "annotations"}
     else:
         check(
@@ -191,7 +196,7 @@ def resolve(source):
                 "kind": "assembly",
             }
             req["skills"] = tools.route(
-                mode, req["through"], reference=req["reference_kind"]
+                mode, req["through"], reference=req["reference_kind"], input_mode=intent
             )
             skills = req["skills"]
         if "visual_manifest" in req:

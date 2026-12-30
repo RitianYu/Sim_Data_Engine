@@ -7,7 +7,7 @@
 | input_mode | 输入 | 运动规划 |
 | --- | --- | --- |
 | prompt | 文字、图片数组 images、视频数组 videos 至少一种，可自由混合。可附场景标定 | 没有动作标注，专家根据任务和布局规划。视频即使拍到了机械臂也不会触发轨迹引导 |
-| demonstration | 至少一个视频，demonstrator 取 human 或 robot，附时间对齐的 motion_reference 或原始 annotations。允许附图片和文字 | 从标注提取运动约束，保留时间和坐标来源。没有适配器时只能停在资产阶段，禁止悄悄使用纯专家 |
+| demonstration | 至少一个视频，demonstrator 取 human 或 robot，可附时间对齐的 motion_reference 或原始 annotations。允许附图片和文字 | 从标注提取运动约束，保留时间和坐标来源。没有适配器时只能停在资产阶段，禁止悄悄使用纯专家 |
 
 两类均要求 version=2 和明确的 task。新建场景使用 mode=create。厨房 tomato_in_bowl 支持 procedural 和完整流程。客厅 apple_transfer 支持 visual 和 scene，可选[纯文本](../tests/fixtures/recipes/lounge.json)、实拍与编辑图或原生 USD 混合版。用 `--through visual --preview final` 启动 Cycles 审图。修改文字不会自动改写几何。已有客厅可用 [adapt 和 batch](variants.md) 派生，继承基准的证据与资产。纯 library、自动生成参考图和任意媒体重建仍未实现。
 

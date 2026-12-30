@@ -39,7 +39,7 @@ Isaac 运行器每 4 秒独立记录进程、日志大小与 GPU。启动后确�
 
 ## 工单契约
 
-- 参照 examples/studio.json 和 examples/studio_adapt.json。mode 选 create 或 adapt，through 固定为 scene。id 和任务、物体名为 ASCII 标识符。prompt 留存原话。不同场景不要复用 ID。可用 input_mode=prompt，附加 images、videos 相对文件列表和 evidence_notes。demonstration 额外需要 videos、demonstrator、annotations 路径列表和证据说明。只做 scene 时保存证据来源，不执行重定向。
+- 参照 examples/studio.json 和 examples/studio_adapt.json。mode 选 create 或 adapt，through 固定为 scene。id 和任务、物体名为 ASCII 标识符。prompt 留存原话。不同场景不要复用 ID。可用 input_mode=prompt，附加 images、videos 相对文件列表和 evidence_notes。demonstration 需要 videos、demonstrator 和证据说明，annotations 可省略。只给 RGB 视频时从[示范复刻](demonstration.md)开始。只做 scene 时保存证据来源，不执行重定向。
 - surface 可选 glass_round、marble_oval、live_edge、corner_desk、split_level，具体多边形和高度见 assets/designs.py。客厅可额外保留 walnut。新装配中原始胡桃桌整体朝 +Y 让出 12 cm 的空间。stand_height_m 是地面至支架安装板上表面的高度，默认 0.729，支持 0.62 至 0.90。双臂安装原点比安装板高 0.036 m。基座位于 (0, -0.45, h+0.036)，左右臂 x 分别为 -0.30 和 +0.30。运行前静态装配，安装板同工作面保持至少 10 mm 水平净空。可调范围并不保证每个任务可达。
 - create 的 world 是相对工单文件的 Blender Python 脚本。驱动器清空场景并注入 recipe 字典，脚本顶层用 bpy 创作真实三维背景。驱动器保存并导出，禁止在脚本内新建相机、灯、刚体、机器人或支架。普通工单也不在背景中重复画支撑面或操作物体。定制支撑和局部外观的约定见下文。已有日光。检查视角从 (1.79,-2.57,1.88) 朝工作面，工作区沿 +Y 看，注意墙和柜子不要挡住视线。背景物体只作视觉用途，桌上物体要使用 objects。
 - 有明确放置意图的工单用 task、target、container 指定角色。仅用于 Pick 时用 purpose=pick，不填这三项。objects 的键不能占用原始 bodies.json 中名字。kind 支持 box、cylinder 和开口 tray。size_m 为完整长宽高，圆柱前两项都是直径。pose 为世界系 [x,y,yaw弧度]，自动贴合唯一面板。mass_kg 正数，color 线性 RGB 三元组。可选 friction、metallic、roughness。托盘底与壁厚 6 mm。近身可达初值可参考示例，放置与任务依然要实测。增加几何需同步扩展 harness/objects.py 与 backends/isaac/studio_usd.py。

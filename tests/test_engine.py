@@ -92,10 +92,13 @@ class Contracts(unittest.TestCase):
                 recipe.prepare(bundle, self.p)
                 with self.assertRaisesRegex(NotImplementedError, "TCP"):
                     recipe.commands(bundle, self.p, self.p)
+        rgb = self.request(
+            input_mode="demonstration", demonstrator="robot", videos=["demo.mp4"]
+        )
+        self.assertEqual(rgb["annotations"], {})
+        self.assertNotIn("motion_reference", rgb)
         with self.assertRaises(ValueError):
-            self.request(
-                input_mode="demonstration", demonstrator="robot", videos=["demo.mp4"]
-            )
+            self.request(input_mode="demonstration", demonstrator="robot")
         with self.assertRaises(ValueError):
             self.request(annotations={"eef": "eef.npz"})
         with self.assertRaises(NotImplementedError):
