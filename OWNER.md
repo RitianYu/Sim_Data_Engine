@@ -26,7 +26,7 @@
 
 ## 先检索再建模
 
-正式库唯一入口为 `$R2S_LIBRARY`。从 `collections/pick/scenes.tsv` 读取完整 `library_id`，从同目录 `objects.tsv` 选择 `pick_verified` 对象和对应手臂。保留场景 ID，禁止按连续编号拼接。场景工单使用 `base`，轨迹工单使用 `scene`。优先按物体版本从 `grasps.json` 复用局部抓姿。布局变化后必须重新验收。入口缺失、发布状态异常或证据不一致时停止，不从归档、候选或实验目录寻找替代品。禁止向正式库直接写入单场景。见 [Pick 基准场景库](README.md#pick-基准场景库)。
+正式库唯一入口为 `$R2S_LIBRARY`。从 `collections/pick/scenes.tsv` 读取完整 `library_id`，从同目录 `objects.tsv` 选择 `pick_verified` 对象和对应手臂。保留场景 ID，禁止按连续编号拼接。场景工单使用 `base`，轨迹工单使用 `scene`。优先按物体版本从 `grasps.json` 复用局部抓姿。布局变化后必须重新验收。入口缺失、发布状态异常或证据不一致时停止，不从归档、候选或实验目录寻找替代品。禁止向正式库直接写入单场景。见 [Pick 基准场景库](docs/usage.md#pick-基准场景库)。
 
 每个新基准（含仅 visual）默认执行[资产检索与复用](docs/asset-sourcing.md)，无需用户追加提示。先查内部验收库，同时联网查模型和材质。逐个操作物、容器与实际支撑面运行 `agent asset-search`，可一次合并多个对象。比较许可、实物比例、近景几何、材质和导入条件，优先在 Blender 从零制作几何并选用许可明确的高质量 PBR，例外复用须记录理由。只用程序化材质需额外说明。通过 `agent asset-fetch` 获取选中项并保存检索、取舍和文件证据。不要把服务故障写成没有候选。定稿后按基准复验并用 `agent asset-register` 登记可复用包。保持已有场景的未改资产，改造或增广只为新件与替换件重新检索。仅查库存、预检、用户要求离线或保留指定资产时遵从限定，说明未执行的步骤。
 

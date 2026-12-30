@@ -14,4 +14,9 @@ Keep provenance and permission records with each asset. Check rights again befor
 
 ## Calibrated room review
 
-[Visual Turing Test](https://github.com/wenhaochai/visual-turing-test) informs the adapted author brief and image comparison. The small-sensor camera and Cycles settings are based on the submitted code identified in [ORIGIN.txt](third_party/vtt/ORIGIN.txt) under the included [MIT license](third_party/vtt/LICENSE). Static images retain the source aspect ratio. The X5 trajectory adapter preserves the calibrated pinhole grid at native resolution and varies the sensor seed by timestamp and camera. Install OpenCV in the configured camera runtime. The ARKitScenes adapter reads operator-provided data. No scans, photos, room models or material libraries are distributed here.
+The [Visual Turing Test](https://github.com/wenhaochai/visual-turing-test) camera and Cycles settings are adapted from the submission identified in [ORIGIN.txt](third_party/vtt/ORIGIN.txt) under the included [MIT license](third_party/vtt/LICENSE). Static images retain the source aspect ratio. The X5 trajectory adapter preserves the calibrated pinhole grid at native resolution and varies the sensor seed by timestamp and camera. Install OpenCV in the configured camera runtime. The ARKitScenes adapter reads operator-provided data. The README shows a small selection of paired previews. It does not include raw captures, scans, editable room models or material libraries.
+
+## README previews
+
+- The dining area comparison pairs four resized frames from [Apple ARKitScenes](https://github.com/apple/ARKitScenes), sequence `44358263`, with independent Blender renders. See the [upstream license](https://github.com/apple/ARKitScenes/blob/main/LICENSE).
+- The workbench comparison includes compressed footage from a private robot demonstration, used with permission for this repository. Check with the owner before sharing it elsewhere.

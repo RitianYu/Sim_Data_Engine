@@ -4,7 +4,7 @@
 
 ## 执行
 
-在仓库内使用已配置的 Luminis / Isaac Sim 5.1 离线 USD 运行时。扫描使用 CPU，报告使用 sim-real2sim，均通过仓库入口启动。依赖 OpenUSD、NumPy、SciPy、Trimesh、Embree、hpp-fcl、Shapely 和 Pillow。扫描清单记录实际版本。先运行环境检查，再执行下面两步。
+在仓库内使用已配置的 Luminis / Isaac Sim 5.1 离线 USD 运行时。扫描使用 CPU，报告使用 real2sim，均通过仓库入口启动。依赖 OpenUSD、NumPy、SciPy、Trimesh、Embree、hpp-fcl、Shapely 和 Pillow。扫描清单记录实际版本。先运行环境检查，再执行下面两步。
 
 ```bash
 ./r2s.sh agent doctor

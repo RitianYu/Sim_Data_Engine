@@ -5,8 +5,8 @@
 从仓库根目录执行。先在独立的 Conda 环境安装编排依赖，使用绝对路径选择解释器。只使用路由、帮助和工具清单时不需要 GPU 或私有数据。
 
 ```bash
-conda create -n sim-real2sim python=3.12
-conda activate sim-real2sim
+conda create -n real2sim python=3.12
+conda activate real2sim
 export SIM_PY="$CONDA_PREFIX/bin/python"
 "$SIM_PY" -m pip install -r requirements.txt
 ./r2s.sh agent tools
@@ -26,7 +26,7 @@ export SIM_PY="$CONDA_PREFIX/bin/python"
 
 | 组件 | 运行约定 |
 | --- | --- |
-| 编排、验收 | 专用 Conda `sim-real2sim`，Python 3.12，依赖见根目录 requirements.txt。用 `"$SIM_PY" -m pip install -r requirements.txt` 安装到新建的同规格环境。 |
+| 编排、验收 | 专用 Conda `real2sim`，Python 3.12，依赖见根目录 requirements.txt。用 `"$SIM_PY" -m pip install -r requirements.txt` 安装到新建的同规格环境。 |
 | Blender | 5.1.1，`BLENDER` 是绝对路径，用内置 Python。 |
 | 仿真 | 预置兼容的 RoboDojo Isaac Sim 5.1 发行包。`ISAAC_CACHE` 指向已就绪的运行时根，内有 ready 和 rootfs。使用其中独立的 Luminis Python 3.11、cuRobo 与 PyTorch，不将其加入编排环境。重启机器后先检查缓存。 |
 | 资产 | `REAL2SIM_ASSETS` 保存基准库、支撑包、SimReady 与材质。需已授权的 RoboDojo 原生 ARX.usd 和依赖。`env.sh` 将 `R2S_LIBRARY` 固定到该根目录的 `library/`，同步设置 X5 清单。 |
@@ -49,7 +49,7 @@ PYTHONPATH="$PWD/src" "$SIM_PY" -B -m unittest discover -s tests
 - 正式场景和 X5 使用同一[发布入口](library.md)。用 `./r2s.sh agent verify library:pick100_S011 --baseline` 做单场检查，`./r2s.sh library verify` 复验全库。`agent scenes` 只列出已签收的场景。
 - 整库通过生产工单发布，单场实验放在 `exp_output/`。从 `examples/sunroom.json` 制作的独立客厅通过签收后，可用 `./r2s.sh agent publish "$RUN" --name sunroom --output "$job/export"` 将独立副本导出到资产根目录以外，后续按绝对路径引用。其他定制场景直接使用验收目录。
 - 单独打包本体前先复核原生 X5 同动作与静态结果，再运行 `./tools/package_x5.sh "$verified_manifest" "$staging/rig"`。只向新目录写入，Kit 内置 MDL 在实际渲染时复验。
-- 缺库时准备已签收资源，禁止用历史目录临时替代。编译缓存放 `runtime/`，正式训练数据放 `$R2S_DATA`。不得随代码分发模型、媒体或凭据。
+- 缺库时准备已签收资源，禁止用历史目录临时替代。编译缓存放 `runtime/`，正式训练数据放 `$R2S_DATA`。请勿提交私有原片、完整模型、运行产物或凭据。首页只使用已经授权的文档预览。
 
 ## 复验与回放
 

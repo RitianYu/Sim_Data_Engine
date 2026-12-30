@@ -1,6 +1,6 @@
 # Codex 任务示例
 
-[返回首页](../README.md) · [三类输入](../README.md#三类输入) · [模块速查](../README.md#模块速查)
+[返回中文首页](../README.zh-CN.md) · [三类输入](../README.zh-CN.md#三类输入) · [代码架构](architecture.md)
 
 在 Codex 中打开 Real2Sim 仓库，把下面的示例发到聊天框即可。通过 SSH 工作时，第一句写明主机和仓库路径。Codex 负责选择工具、编写工单、执行并检查结果。你无需写 JSON 或指定 Skill。
 
