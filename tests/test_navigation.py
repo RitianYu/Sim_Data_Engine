@@ -1,5 +1,7 @@
 """Navigation routing, strict configuration and diagnostic release boundary."""
 
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -46,6 +48,45 @@ class NavigationTests(unittest.TestCase):
         ):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 validate(dict(self.config(), **changes))
+
+    @unittest.skipUnless(
+        os.environ.get("R2S_HABITAT_PY"), "Habitat runtime not configured"
+    )
+    def test_runtime_preserves_uniform_rgb(self):
+        python = Path(os.environ["R2S_HABITAT_PY"])
+        self.assertTrue(python.is_absolute() and python.is_file())
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "wall.png"
+            subprocess.run(
+                [
+                    str(python),
+                    "-c",
+                    """import sys
+from pathlib import Path
+import numpy as np
+from PIL import Image
+from real2sim.backends.habitat.runtime import save_rgb
+
+rgb = np.full((20, 24, 4), [30, 60, 90, 255], dtype=np.uint8)
+output = Path(sys.argv[1])
+save_rgb({'rgb': rgb}, output, {'resolution': [20, 24]})
+with Image.open(output) as image:
+    assert np.array_equal(np.asarray(image), rgb[:, :, :3])
+try:
+    save_rgb({'rgb': rgb.astype(float)}, output, {'resolution': [20, 24]})
+except ValueError:
+    pass
+else:
+    raise AssertionError('Malformed RGB accepted')
+""",
+                    str(output),
+                ],
+                cwd=engine.REPO / "src",
+                env=dict(os.environ, PYTHONPATH=str(engine.REPO / "src")),
+                check=True,
+                capture_output=True,
+                timeout=60,
+            )
 
     def test_diagnostic_cannot_be_reviewed(self):
         with tempfile.TemporaryDirectory() as tmp:

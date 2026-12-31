@@ -14,7 +14,7 @@ export R2S_HABITAT_PY=/absolute/path/to/envs/real2sim-habitat/bin/python
 ./r2s.sh navigation doctor
 ```
 
-本地实际用 Python 3.12 的既有 Habitat-Sim 0.3.3 构建进行了 GLB、NavMesh 和 GPU RGB 控制探针。官方 Conda 安装示例需按部署平台重新验证。`R2S_HABITAT_PY` 可写入 `configs/environment.local.env`，不会加载 Isaac Sim。
+本地已用 Blender 5.1.1 与 Python 3.12 的既有 Habitat-Sim 0.3.3 构建实测 GLB 导出、内嵌纹理、NavMesh 和 GPU RGB 控制探针。官方 Conda 安装示例需按部署平台重新验证。`R2S_HABITAT_PY` 可写入 `configs/environment.local.env`，不会加载 Isaac Sim。
 
 ## 从母场景派生
 
@@ -23,6 +23,8 @@ export R2S_HABITAT_PY=/absolute/path/to/envs/real2sim-habitat/bin/python
 ```
 
 按 [母场景流程](harness.md) 完成 `agent brief`、独立 Blender author.py、`agent render --draft` 和修订后的高质量 Cycles 渲染。用 `agent critique-form`、`agent review` 和 `agent verify` 签收母场景。保留实拍、素材许可、尺度证据和原始需求。导航房间需要明确可通行门洞、走廊及障碍物；场景应保持静态，移动本体由 Habitat agent 提供。材质使用 glTF 兼容的 PBR，程序化纹理、复杂节点和光照需预先烘焙到兼容材质，并在导出后查看结果。
+
+当前 Habitat 使用默认静态场景着色，Blender 灯光不会随 GLB 导出。可以将 Cycles 漫反射光照和颜色烘焙到贴图，再绑定到 Principled BSDF 的 Base Color 并打包。Habitat 能加载这些内嵌贴图并呈现阴影与明暗变化，仍需独立检查采样噪声、曝光、纹理清晰度和色彩映射差异。
 
 复制 [导航配置示例](../examples/navigation.json)，根据实际布局调整 agent 尺寸、相机分辨率、视场、动作幅度、最大跨越高度和坡度，并逐个列出必须连通的起终点。点为 Habitat 世界坐标中的 agent 脚底位置（米），Y 向上，负 Z 向前。Blender 点 `(x, y, z)` 变为 Habitat `(x, z, -y)`。场景单位必须为一米。`resolution` 按 `[height, width]` 排列。`snap_tolerance_m` 限制点到 NavMesh 的三维偏移。每条路线必须存在有限、足够长的最短路径，并通过起点前进一步的实际控制与成像。
 

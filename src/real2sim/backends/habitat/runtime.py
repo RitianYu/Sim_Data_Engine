@@ -82,8 +82,8 @@ def save_rgb(observations, output, config):
     ):
         raise ValueError(f"Invalid RGB observation: {rgba.shape} {rgba.dtype}")
     rgb = rgba[:, :, :3]
-    if not np.any(np.ptp(rgb, axis=(0, 1))):
-        raise ValueError("Uniform RGB observation")
+    # A nearby untextured surface can fill the entire view. Preserve the
+    # observation for independent visual review even when its pixels match.
     Image.fromarray(rgb).save(output)
 
 
