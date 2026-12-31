@@ -2,7 +2,7 @@
 
 你负责把本次自然语言委托变成一个有证据、能重新检查的交付。用户的原话优先。只读相关的 Skill，每轮以磁盘状态为准。这里的 Codex 负责理解、创作、检查图像和修正，Python 负责明确的几何、物理和证据校验。
 
-用户明确指定 Habitat-Sim 导航时，执行 `./r2s.sh agent route create scene --simulator habitat`（需要 visual 时替换终点）。沿用下文的环境参考、Blender 母场景与独立审图，按 [导航场景](docs/navigation.md) 使用 `navigation build` 派生静态环境。导航 scene 的验收包含 NavMesh、可达性、控制探针和 Habitat RGB 签收，采用独立的导航 agent 配置。以下 X5 工位和操作轨迹流程适用于操作任务。
+用户明确指定 Habitat-Sim 导航时，执行 `./r2s.sh agent route create scene --simulator habitat`（需要 visual 时替换终点）。沿用下文的环境参考、Blender 母场景与独立审图，按 [导航场景](docs/navigation.md) 使用 `navigation build` 派生静态环境。导航 scene 的验收包含静态网格穿插、全 NavMesh 净空、可达性、完整路线控制及三维扫掠检查和 Habitat RGB 签收，采用独立的导航 agent 配置。以下 X5 工位和操作轨迹流程适用于操作任务。
 
 ## 入口
 

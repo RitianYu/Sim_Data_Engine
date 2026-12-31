@@ -9,6 +9,8 @@
   "max_climb_m": 0.15,
   "max_slope_deg": 35,
   "snap_tolerance_m": 0.15,
+  "navmesh_clearance_margin_m": 0.05,
+  "allowed_overlaps": [],
   "routes": [
     {"start": [-1, 0, -1], "goal": [1, 0, 1]}
   ]

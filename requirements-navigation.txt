@@ -1,0 +1,5 @@
+# Install in the Real2Sim orchestration environment, not Habitat-Sim.
+trimesh==5.2.6
+python-fcl==0.7.0.11
+rtree==1.4.1
+manifold3d==4.0.0

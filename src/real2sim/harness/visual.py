@@ -278,7 +278,7 @@ def verify(p):
         "task_verified": False,
     }
     if navigation(p):
-        result.update(simulator="habitat", navigation_verified=True)
+        result.update(simulator="habitat", navigation_verified=True, collision_verified=True)
     return result
 
 
